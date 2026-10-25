@@ -33,7 +33,8 @@ def test_schema_rejects_bad_documents(doc):
     bad_flag = json.loads(json.dumps(doc)); bad_flag['meta']['series']['cpi']['flags'][0][0] = 'guess'
     bad_month = json.loads(json.dumps(doc)); bad_month['series']['fund']['start'] = '2006-13'
     missing = json.loads(json.dumps(doc)); del missing['stats']
-    for d in (bad_flag, bad_month, missing):
+    bad_time = json.loads(json.dumps(doc)); bad_time['meta']['generated_at'] = '26/10/2026 02:29'   # needs rfc3339-validator
+    for d in (bad_flag, bad_month, missing, bad_time):
         assert not v.is_valid(d)
 
 

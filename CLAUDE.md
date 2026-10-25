@@ -51,6 +51,10 @@ Compares two people with identical cash: A buys a flat with a home loan; B rents
 - `pipeline/sim.py` now handles a zero loan rate as `model_core.js` does (found by the parity test).
 - Phase 6a design doc: property volatility gets Geltner-style de-smoothing of the appraisal/average-based index, plus a separate, labelled single-property-risk setting.
 
+## Open questions (owner to decide later; calculator stays frozen meanwhile)
+- Calculator default rent growth is 7% a year; measured rent growth Jan 2011–Sep 2026 is 4.88% a year (HRA excess removed; 5.02% raw).
+- Calculator default flat-price growth is 7.3% a year; BIS house prices grew ~9.1% a year (annualised mean of quarterly log changes, 2009–2026).
+
 ## Data sources (tested)
 | Series | Source | Notes |
 |---|---|---|
