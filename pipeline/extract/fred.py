@@ -4,10 +4,11 @@ import io
 
 import pandas as pd
 
-from pipeline.extract.common import fetch
+from pipeline.extract.common import fetch, months_ago
 
 SERIES = ('QINN628BIS', 'QINR628BIS')
 URL = 'https://fred.stlouisfed.org/graph/fredgraph.csv?id={}'
+EXPECT = ('2009-01', months_ago(12), 'Q')   # BIS publishes about two quarters late
 
 
 def parse(body, series_id):
@@ -18,7 +19,7 @@ def parse(body, series_id):
 
 
 def main():
-    return {sid: fetch(f'fred_{sid}', URL.format(sid), 'csv', lambda b, sid=sid: parse(b, sid)) for sid in SERIES}
+    return {sid: fetch(f'fred_{sid}', URL.format(sid), 'csv', lambda b, sid=sid: parse(b, sid), EXPECT) for sid in SERIES}
 
 
 if __name__ == '__main__':

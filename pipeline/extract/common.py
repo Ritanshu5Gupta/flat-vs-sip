@@ -12,6 +12,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import pandas as pd
+
 RAW = Path(__file__).resolve().parents[1] / 'raw'
 TIMEOUT = 60                 # seconds per attempt
 BACKOFF = (2, 8, 30)         # seconds to wait before retries 1, 2, 3
@@ -44,16 +46,36 @@ def _download(url, legacy_tls=False):
     raise ExtractError(f'{url} failed after {len(BACKOFF) + 1} attempts; last error: {last}')
 
 
+def months_ago(n):
+    """'YYYY-MM' of the month n months before this one."""
+    return str(pd.Timestamp.today().to_period('M') - n)
+
+
+def check_coverage(s, start, min_end, freq):
+    """Fail unless `s` has data in every period from `start` to its last date, and reaches `min_end`.
+    Catches truncated responses (e.g. an API quietly capping rows) whichever end they cut."""
+    got = s.index.to_period(freq).unique()
+    want = pd.period_range(start, got.max(), freq=freq)
+    if got.min() > pd.Period(start, freq):
+        raise ValueError(f'starts {got.min()}, expected {start}: response looks truncated')
+    if got.max() < pd.Period(min_end, freq):
+        raise ValueError(f'ends {got.max()}, expected at least {min_end}: response looks truncated or stale')
+    missing = want.difference(got)
+    if len(missing):
+        raise ValueError(f'{len(want) - len(missing)} of {len(want)} expected periods present; missing {[str(m) for m in missing[:5]]}')
+
+
 def _load_manifest():
     p = RAW / 'manifest.json'
     return json.loads(p.read_text()) if p.exists() else {}
 
 
-def fetch(source, url, ext, parse, today=None, legacy_tls=False):
+def fetch(source, url, ext, parse, expect, today=None, legacy_tls=False):
     """Return the parsed series for `source`, downloading only if today's raw file is missing.
 
-    `parse(bytes) -> pandas.Series` indexed by date. It must raise on anything unexpected;
-    a response that fails to parse is kept as <date>.<ext>.bad and never used as cache.
+    `parse(bytes) -> pandas.Series` indexed by date. It must raise on anything unexpected.
+    `expect` = (start, min_end, freq) for check_coverage().
+    A response that fails either is kept as <date>.<ext>.bad and never used as cache.
     """
     today = today or dt.date.today().isoformat()
     path = RAW / source / f'{today}.{ext}'
@@ -63,11 +85,12 @@ def fetch(source, url, ext, parse, today=None, legacy_tls=False):
         s = parse(body)
         if s.empty:
             raise ExtractError('parsed zero rows')
+        check_coverage(s, *expect)
     except Exception as e:
         bad = path.with_name(path.name + '.bad')
         bad.parent.mkdir(parents=True, exist_ok=True)
         bad.write_bytes(body)
-        raise ExtractError(f'{source}: could not parse response from {url} ({e}); saved to {bad}') from e
+        raise ExtractError(f'{source}: bad response from {url} ({e}); saved to {bad}') from e
     if not cached:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(body)

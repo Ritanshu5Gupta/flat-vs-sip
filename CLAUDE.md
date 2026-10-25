@@ -37,6 +37,9 @@ Compares two people with identical cash: A buys a flat with a home loan; B rents
 - Phase 5 acceptance: every win rate shows the count of independent (non-overlapping) windows next to it.
 - Phase 3: CPI 2012-base 'Back' (2011 to May 2013) and 'Current' series differ in level by up to 6.2 points in the Jan–May 2013 overlap: chain-link on growth, never splice levels. Same for base 2012 → base 2024 (overlap Jan–Dec 2025; rent concept changes from 'Housing' to group 04.1 'Actual rental payments').
 - Equity: niftyindices.com is never used (its terms bar automated collection). Fund NAV is the primary equity series. The stitched Nifty price CSVs are optional pre-2006 context, labelled secondary; not ingested.
+- Extract truncation guard: every extractor declares (first period, must-reach period, frequency) and fails if the response starts late, ends early or has a gap. Protects against MoSPI enforcing its documented 10-record limit for token-less calls.
+- Loan rate = repo + spread. Default spread = calculator loan rate minus latest repo (8.0% − 5.5% = 2.5%), configurable. Resets quarterly on the repo at the end of the previous quarter (EBLR practice). Months before Oct 2019 are labelled "approximation" in metadata (loans weren't repo-linked then).
+- Rent growth = CPI housing pieces chained on month-on-month growth: Back (2011–12) → Current base 2012 (2013 onward) → base 2024 "actual rents" group 04.1 (from its start), linked at overlap months. Pay-commission HRA step(s) smoothed; raw and smoothed both kept.
 - Phase 6a design doc: property volatility gets Geltner-style de-smoothing of the appraisal/average-based index, plus a separate, labelled single-property-risk setting.
 
 ## Data sources (tested)
@@ -49,6 +52,9 @@ Compares two people with identical cash: A buys a flat with a home loan; B rents
 | CPI urban general + rent, Jan 2011+ | MoSPI `api.mospi.gov.in/api/cpi/getCPIIndex` (base 2012) and `getCPIData` (base 2024, one call per year), no token (`pipeline/extract/mospi.py`) | Same open endpoints MoSPI's own MCP server uses. Server needs legacy TLS renegotiation. Base 2012 to Dec 2025, base 2024 from Jan 2025. 2018 rent jump ≈ 7th Pay Commission HRA step. |
 | Repo rate, daily, Apr 2001+ | BIS central bank policy rates `stats.bis.org/api/v1/data/WS_CBPOL/D.IN` (`pipeline/extract/repo_rate.py`) | BIS compiles from RBI; official repo rate from 3 Apr 2001. Stored as decimal. Cite BIS. Home-loan spread over repo still to decide. |
 | City-level flat prices (optional) | RBI house price index (around 10 cities) on DBIE | Not tested. |
+
+## Security exceptions
+- **MoSPI legacy TLS** (`pipeline/extract/common.py`, `legacy_tls=True`, used only by `pipeline/extract/mospi.py`): api.mospi.gov.in doesn't support RFC 5746 secure renegotiation, which OpenSSL 3 requires by default. We set `OP_LEGACY_SERVER_CONNECT` for MoSPI requests only; certificate and hostname checks stay on. Risk is low (public read-only data, no credentials sent). Remove it once `python -c "import urllib.request as u; u.urlopen('https://api.mospi.gov.in/')"` succeeds.
 
 ## Known data issues already handled
 - Mutual fund face-value changes (e.g. HDFC Liquid ×100 on 30 Aug 2015). `pipeline.py` detects one-day jumps >5× and splices.

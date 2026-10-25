@@ -6,7 +6,7 @@ import io
 
 import pandas as pd
 
-from pipeline.extract.common import fetch
+from pipeline.extract.common import fetch, months_ago
 
 URL = 'https://stats.bis.org/api/v1/data/WS_CBPOL/D.IN/all?format=csv&detail=dataonly&startPeriod=2001-04-03'
 
@@ -20,7 +20,7 @@ def parse(body):
 
 
 def main():
-    return fetch('bis_repo_rate_india', URL, 'csv', parse)
+    return fetch('bis_repo_rate_india', URL, 'csv', parse, ('2001-04', months_ago(2), 'M'))
 
 
 if __name__ == '__main__':

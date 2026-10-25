@@ -66,7 +66,34 @@ def test_repo_rate_drops_weekends_and_is_decimal():
     assert s.iloc[-1] == 0.055
 
 
+# ---- truncation guard ----
+
+def test_mospi_10_record_response_fails_and_is_not_cached(raw, monkeypatch):
+    """If MoSPI ever enforces its documented 10-record limit for token-less calls, we must stop."""
+    monkeypatch.setattr(common, '_download', lambda url, legacy_tls=False: read('mospi_cpi2012_urban_housing_10rows.json'))
+    name = 'mospi_cpi2012_urban_housing'
+    q, keep, expect = mospi.SERIES[name]
+    with pytest.raises(common.ExtractError, match='starts 2025-03, expected 2013-01'):
+        common.fetch(name, mospi.API + q, 'json', lambda b: mospi.parse(b, keep), expect, today='2026-01-31')
+    assert not (raw / name / '2026-01-31.json').exists()
+
+
+def test_coverage_catches_truncation_at_the_recent_end():
+    s = repo_rate.parse(read('bis_repo_rate_india.csv'))          # 12-19 Oct 2026 only
+    with pytest.raises(ValueError, match='ends 2026-10, expected at least 2026-12'):
+        common.check_coverage(s, '2026-10', '2026-12', 'M')
+
+
+def test_coverage_catches_gaps():
+    s = fred.parse(read('fred_QINN628BIS.csv'), 'QINN628BIS')     # 2009 Q1-Q3 then 2026 Q1
+    with pytest.raises(ValueError, match='missing'):
+        common.check_coverage(s, '2009-01', '2026-01', 'Q')
+    common.check_coverage(s[:3], '2009-01', '2009-07', 'Q')       # complete window passes
+
+
 # ---- fetch: cache, manifest, failures ----
+
+FRED_EXPECT = ('2009-01', '2009-07', 'Q')
 
 @pytest.fixture
 def raw(tmp_path, monkeypatch):
@@ -76,26 +103,28 @@ def raw(tmp_path, monkeypatch):
 
 
 def test_fetch_caches_and_writes_manifest(raw, monkeypatch):
+    # the fixture keeps 2009 Q1-Q3 and 2026 Q1 only, so use a coverage window it fully satisfies
+    monkeypatch.setattr(common, 'check_coverage', lambda *a: None)
     calls = []
     monkeypatch.setattr(common, '_download', lambda url, legacy_tls=False: calls.append(url) or read('fred_QINN628BIS.csv'))
     parse = lambda b: fred.parse(b, 'QINN628BIS')
-    common.fetch('fred_x', 'http://example/x', 'csv', parse, today='2026-01-31')
+    common.fetch('fred_x', 'http://example/x', 'csv', parse, FRED_EXPECT, today='2026-01-31')
     first = json.loads((raw / 'manifest.json').read_text())
-    common.fetch('fred_x', 'http://example/x', 'csv', parse, today='2026-01-31')
+    common.fetch('fred_x', 'http://example/x', 'csv', parse, FRED_EXPECT, today='2026-01-31')
     assert len(calls) == 1, 'second run on the same day must reuse the cache'
     assert json.loads((raw / 'manifest.json').read_text()) == first
     e = first['fred_x']
     assert (raw / 'fred_x' / '2026-01-31.csv').read_bytes() == read('fred_QINN628BIS.csv')
     assert (e['rows'], e['first'], e['last']) == (4, '2009-01-01', '2026-01-01')
     assert e['sha256'] == hashlib.sha256(read('fred_QINN628BIS.csv')).hexdigest()
-    common.fetch('fred_x', 'http://example/x', 'csv', parse, today='2026-02-01')
+    common.fetch('fred_x', 'http://example/x', 'csv', parse, FRED_EXPECT, today='2026-02-01')
     assert len(calls) == 2, 'a new day downloads again'
 
 
 def test_fetch_keeps_unparseable_response_out_of_cache(raw, monkeypatch):
     monkeypatch.setattr(common, '_download', lambda url, legacy_tls=False: b'<html>maintenance</html>')
-    with pytest.raises(common.ExtractError, match='could not parse'):
-        common.fetch('fred_x', 'http://example/x', 'csv', lambda b: fred.parse(b, 'QINN628BIS'), today='2026-01-31')
+    with pytest.raises(common.ExtractError, match='bad response'):
+        common.fetch('fred_x', 'http://example/x', 'csv', lambda b: fred.parse(b, 'QINN628BIS'), FRED_EXPECT, today='2026-01-31')
     assert not (raw / 'fred_x' / '2026-01-31.csv').exists()
     assert (raw / 'fred_x' / '2026-01-31.csv.bad').exists()
 

@@ -6,11 +6,12 @@ import json
 
 import pandas as pd
 
-from pipeline.extract.common import fetch
+from pipeline.extract.common import fetch, months_ago
 
-SCHEMES = {100822: 'UTI Nifty 50 Index Fund, regular growth',
-           120716: 'UTI Nifty 50 Index Fund, direct growth',
-           100868: 'HDFC Liquid Fund, regular growth'}
+# code: (name, first month of NAV history)
+SCHEMES = {100822: ('UTI Nifty 50 Index Fund, regular growth', '2006-04'),
+           120716: ('UTI Nifty 50 Index Fund, direct growth', '2013-01'),
+           100868: ('HDFC Liquid Fund, regular growth', '2006-04')}
 URL = 'https://api.mfapi.in/mf/{}'
 
 
@@ -23,7 +24,8 @@ def parse(body, code):
 
 
 def main():
-    return {code: fetch(f'mfapi_{code}', URL.format(code), 'json', lambda b, code=code: parse(b, code)) for code in SCHEMES}
+    return {code: fetch(f'mfapi_{code}', URL.format(code), 'json', lambda b, code=code: parse(b, code),
+                  (SCHEMES[code][1], months_ago(1), 'M')) for code in SCHEMES}
 
 
 if __name__ == '__main__':
