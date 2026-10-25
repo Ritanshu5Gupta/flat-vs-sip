@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-10-26T02:19:29+05:30",
+ "generated_at": "2026-10-26T02:29:30+05:30",
  "panel_end": "2026-09-30",
  "columns": {
   "fund": "UTI Nifty 50 Index Fund NAV (growth): regular plan (100822) to 2 Jan 2013, then direct plan (120716) chain-linked. SPLICED: regular before 2013, direct after.",
@@ -7,12 +7,31 @@
   "liquid": "HDFC Liquid Fund, regular growth (100868), face-value change spliced.",
   "house_idx": "BIS residential property prices, India, nominal (FRED QINN628BIS), 2010=100. Quarterly averages placed at mid-quarter month, log-interpolated monthly.",
   "house_real_idx": "As house_idx, real (FRED QINR628BIS).",
-  "cpi": "MoSPI CPI urban general, chained on growth: base 2012 Back (2011 to May 2013), Current (from Jun 2013), base 2024 (from Jan 2025). Base-2012 scale.",
+  "cpi": "MoSPI CPI urban general, chained on growth: base 2012 Back (2011 to May 2013), Current (from Jun 2013), base 2024 (from Jan 2025). Base-2012 scale. FALLBACK before 2011-01: cpi_implied growth.",
   "cpi_implied": "house_idx / house_real_idx x 100: the deflator BIS used. Cross-check only.",
-  "rent_idx_raw": "MoSPI CPI urban housing (base 2012), then base-2024 group 04.1 'Actual rental payments', chained like cpi.",
-  "rent_idx": "rent_idx_raw with pay-commission HRA step(s) smoothed (see rent_steps).",
+  "rent_idx_raw": "MoSPI CPI urban housing (base 2012), then base-2024 group 04.1 'Actual rental payments', chained like cpi. PROXY before 2011-01: cpi growth.",
+  "rent_idx": "rent_idx_raw with the excess growth of pay-commission HRA step(s) removed (see rent_steps).",
   "repo": "RBI policy repo rate, last value of each month, decimal (BIS WS_CBPOL D.IN).",
   "loan_rate": "repo at end of previous quarter + 0.0250 spread, reset quarterly. APPROXIMATION before 2019-10 (loans were not repo-linked)."
+ },
+ "flags": {
+  "values": [
+   "real",
+   "interpolated",
+   "approximation",
+   "proxy",
+   "fallback",
+   "smoothed"
+  ],
+  "file": "panel_flags.csv",
+  "meaning": {
+   "real": "published value (or a direct transform of one)",
+   "interpolated": "between two published quarterly values",
+   "approximation": "model of a rate that did not exist yet",
+   "proxy": "another series stands in for this one",
+   "fallback": "second-choice source for this series",
+   "smoothed": "adjusted to remove a step jump"
+  }
  },
  "loan_rate": {
   "spread": 0.025,
@@ -61,9 +80,9 @@
   {
    "from": "2017-07",
    "to": "2017-10",
-   "excess_pct": 2.33,
-   "baseline_mom_pct": 0.515,
-   "spread_over_months": 77
+   "excess_pct": 2.14,
+   "replacement_mom_pct": 0.563,
+   "median_of_months": 12
   }
  ],
  "sources": {
