@@ -24,7 +24,9 @@ Compares two people with identical cash: A buys a flat with a home loan; B rents
 - `web/`: the static site, the only folder that deploys. `web/model_core.js` is the single canonical engine; every page loads it.
 - `web/data/market.json`: written there directly by the pipeline (no build step, so no second copy to drift). Small, committed.
 - `pipeline/`: Python. Download, clean, validate, then write `web/data/market.json`. `pipeline/raw/` is a download cache, never committed.
-- `tests/`: `node --test "tests/*.test.js"` runs golden-output tests that lock the calculator's numbers; Python-vs-JS parity test to come.
+- `pipeline/extract/`: one module per source; `python -m pipeline.extract` runs all, `python -m pipeline.extract.<name>` runs one. Raw responses cached once a day in `pipeline/raw/<source>/<date>.<ext>`; provenance in `pipeline/raw/manifest.json` (committed).
+- `tests/`: `node --test "tests/*.test.js"` runs golden-output tests that lock the calculator's numbers; `python -m pytest tests` runs the offline pipeline tests. Python-vs-JS parity test to come.
+- Phase prompts are saved verbatim in `docs/prompts/phase-N.md`.
 - Pages stay static HTML/JS (no server). Re-run the pipeline monthly.
 - `pipeline/sim.py` is a Python port of `model_core.js` for research only. It matches the JS tool to four decimals (A ₹3.6750 Cr, B ₹6.9395 Cr on base case). Keep a parity test.
 
@@ -33,17 +35,19 @@ Compares two people with identical cash: A buys a flat with a home loan; B rents
 - Phase 3: fund NAV = UTI Nifty 50 regular (100822) before Jan 2013, direct (120716) from Jan 2013, spliced at the overlap and labelled as a splice wherever shown.
 - Phase 5: floating rates default to tenure extension, capped at a configurable maximum tenure; EMI is forced up if it no longer covers interest (no negative amortisation). Visible setting.
 - Phase 5 acceptance: every win rate shows the count of independent (non-overlapping) windows next to it.
+- Phase 3: CPI 2012-base 'Back' (2011 to May 2013) and 'Current' series differ in level by up to 6.2 points in the Jan–May 2013 overlap: chain-link on growth, never splice levels. Same for base 2012 → base 2024 (overlap Jan–Dec 2025; rent concept changes from 'Housing' to group 04.1 'Actual rental payments').
+- Equity: niftyindices.com is never used (its terms bar automated collection). Fund NAV is the primary equity series. The stitched Nifty price CSVs are optional pre-2006 context, labelled secondary; not ingested.
 - Phase 6a design doc: property volatility gets Geltner-style de-smoothing of the appraisal/average-based index, plus a separate, labelled single-property-risk setting.
 
 ## Data sources (tested)
 | Series | Source | Notes |
 |---|---|---|
-| Nifty 50 price, Jun 2000+ | Stitched from GitHub CSVs (rbhatia46/Anomalies-Nifty50-LSTM-Autoencoder, kashyap1429/NIFTY_50_Data_Analysis, technovusin/nifty50-historical-data 1-min files) | Cross-checked; overlaps agree within 0.25%. Replace with NSE TRI download if reachable. |
-| Index fund NAV, Apr 2006+ | AMFI archive: github.com/captn3m0/historical-mf-data release `funds.db.zst` (~380 MB, SQLite). Live alternative: `https://api.mfapi.in/mf/{scheme_code}` | Schemes: 100822 UTI Nifty 50 regular growth; 120716 direct growth (2013+); 100868 HDFC Liquid growth. |
-| Flat prices, Q1 2009+ | FRED `QINN628BIS` (nominal), `QINR628BIS` (real). CSV: `https://fred.stlouisfed.org/graph/fredgraph.csv?id=QINN628BIS` | BIS series, big cities, quarterly averages. Pipeline log-interpolates to monthly. |
+| Index fund NAV, Apr 2006+ (primary equity series) | `https://api.mfapi.in/mf/{scheme_code}` (`pipeline/extract/mfapi.py`). Fallback, never downloaded by default: AMFI archive github.com/captn3m0/historical-mf-data release `funds.db.zst` (~380 MB, SQLite) | Schemes: 100822 UTI Nifty 50 regular growth; 120716 direct growth (2013+); 100868 HDFC Liquid growth. mfapi has no published terms; "no rate limiting" stated; one call per scheme per run. |
+| Nifty 50 price, Jun 2000+ (secondary, not ingested) | Stitched from GitHub CSVs (rbhatia46/Anomalies-Nifty50-LSTM-Autoencoder, kashyap1429/NIFTY_50_Data_Analysis, technovusin/nifty50-historical-data 1-min files) | Cross-checked; overlaps agree within 0.25%. Never use niftyindices.com. |
+| Flat prices, Q1 2009+ | FRED `QINN628BIS` (nominal), `QINR628BIS` (real). CSV: `https://fred.stlouisfed.org/graph/fredgraph.csv?id=QINN628BIS` | BIS series, big cities, quarterly averages, dated at quarter start (`pipeline/extract/fred.py`). Cite BIS. |
 | Inflation | Implied: QINN628BIS / QINR628BIS × 100 | Avg ~5.7% a year 2009–2026. |
-| Rent growth | MoSPI CPI housing index (2012 base, from 2011). MoSPI API or MCP server (`https://mcp.mospi.gov.in/`) | Not ingested yet. Check for step jumps around pay-commission HRA revisions before using. |
-| Loan rates | RBI repo history + spread (home loans repo-linked since Oct 2019) | No clean free series yet. Check RBI DBIE lending-rate tables. |
+| CPI urban general + rent, Jan 2011+ | MoSPI `api.mospi.gov.in/api/cpi/getCPIIndex` (base 2012) and `getCPIData` (base 2024, one call per year), no token (`pipeline/extract/mospi.py`) | Same open endpoints MoSPI's own MCP server uses. Server needs legacy TLS renegotiation. Base 2012 to Dec 2025, base 2024 from Jan 2025. 2018 rent jump ≈ 7th Pay Commission HRA step. |
+| Repo rate, daily, Apr 2001+ | BIS central bank policy rates `stats.bis.org/api/v1/data/WS_CBPOL/D.IN` (`pipeline/extract/repo_rate.py`) | BIS compiles from RBI; official repo rate from 3 Apr 2001. Stored as decimal. Cite BIS. Home-loan spread over repo still to decide. |
 | City-level flat prices (optional) | RBI house price index (around 10 cities) on DBIE | Not tested. |
 
 ## Known data issues already handled

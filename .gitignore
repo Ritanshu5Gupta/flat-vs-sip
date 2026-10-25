@@ -2,7 +2,8 @@
 .venv/
 __pycache__/
 # Downloaded source data: re-fetched by the pipeline, never committed
-pipeline/raw/
+pipeline/raw/*
+!pipeline/raw/manifest.json
 *.db
 *.zst
 # Intermediate pipeline/backtest outputs
