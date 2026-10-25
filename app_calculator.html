@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flat vs SIP — housing decision model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --canvas:#EEF0F3; --surface:#FFFFFF; --sunk:#F5F6F8; --ink:#0E1A2B; --ink2:#3B4759; --muted:#6A7586; --line:#DFE3E9; --line2:#C9D0DA;
+  --a:#A8702F; --b:#1F4FA3; --pos:#1F4FA3; --neg:#A8702F; --on:#FFFFFF; --head:#0E1A2B; --headink:#E7ECF3; --headmuted:#93A0B4;
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --sans:"Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --canvas:#0A101B; --surface:#111927; --sunk:#162031; --ink:#E6EBF2; --ink2:#C2CAD6; --muted:#8B97A9; --line:#222D3E; --line2:#2E3A4D;
+    --a:#D49A57; --b:#79A0EE; --pos:#79A0EE; --neg:#D49A57; --on:#0A101B; --head:#060B13; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --canvas:#0A101B; --surface:#111927; --sunk:#162031; --ink:#E6EBF2; --ink2:#C2CAD6; --muted:#8B97A9; --line:#222D3E; --line2:#2E3A4D;
+  --a:#D49A57; --b:#79A0EE; --pos:#79A0EE; --neg:#D49A57; --on:#0A101B; --head:#060B13; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--canvas);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums lining-nums;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:20;background:var(--head)}
+:focus-visible{outline:2px solid var(--b);outline-offset:2px}
+button{font:inherit}
+
+/* header */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(--head);color:var(--headink);border-bottom:1px solid #1C2738}
+.top .in{display:flex;align-items:center;gap:22px;padding:0 24px;height:56px}
+.logo{display:flex;align-items:center;gap:11px;margin-right:auto;min-width:0}
+.glyph{width:22px;height:22px;display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.glyph i{display:block;border-radius:2px} .glyph i:first-child{background:#D49A57} .glyph i:last-child{background:#79A0EE}
+.logo b{font-size:15px;font-weight:600;letter-spacing:-0.01em;white-space:nowrap}
+.logo span{color:var(--headmuted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctl{display:flex;align-items:center;gap:10px;color:var(--headmuted);font-size:12.5px;white-space:nowrap}
+.ctl input[type=range]{width:150px;accent-color:#79A0EE}
+.ctl output{color:#fff;font-weight:600;font-size:13.5px;min-width:52px}
+.toggle{display:inline-flex;border:1px solid #2A374B;border-radius:7px;padding:2px}
+.toggle button{border:0;background:transparent;color:var(--headmuted);font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:5px;cursor:pointer}
+.toggle button[aria-pressed=true]{background:#E7ECF3;color:#0E1A2B}
+.ghost{border:1px solid #2A374B;background:transparent;color:var(--headink);font-size:12.5px;font-weight:600;padding:6px 11px;border-radius:7px;cursor:pointer}
+.ghost:hover{border-color:#4A5A72}
+
+/* layout */
+.app{display:grid;grid-template-columns:316px minmax(0,1fr);align-items:start}
+.rail{position:sticky;top:calc(56px + env(safe-area-inset-top,0px));height:calc(100vh - 56px - env(safe-area-inset-top,0px));overflow:auto;background:var(--surface);border-right:1px solid var(--line)}
+.rail header{padding:18px 20px 12px;border-bottom:1px solid var(--line)}
+.rail h2{font-size:13px;font-weight:600;margin:0;color:var(--ink)}
+.rail header p{margin:3px 0 12px;color:var(--muted);font-size:12.5px}
+.scen{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.scen button{border:1px solid var(--line);background:var(--sunk);color:var(--ink2);font-size:12px;font-weight:600;padding:6px 8px;border-radius:6px;cursor:pointer;text-align:left}
+.scen button:hover{border-color:var(--line2);color:var(--ink)}
+.scen button[aria-pressed=true]{border-color:var(--ink);color:var(--ink);background:var(--surface)}
+.grp{border-bottom:1px solid var(--line)}
+.grp > button{width:100%;display:flex;justify-content:space-between;align-items:center;background:none;border:0;padding:13px 20px;cursor:pointer;color:var(--ink);font-size:13px;font-weight:600;text-align:left}
+.grp > button::after{content:"";width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg);margin-top:-4px;transition:transform .15s}
+.grp > button[aria-expanded=false]::after{transform:rotate(-45deg);margin-top:0}
+.grp .body{padding:0 20px 10px}
+.grp .body[hidden]{display:none}
+.f{padding:7px 0 9px}
+.f .r{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.f label{font-size:12.5px;color:var(--ink2)}
+.v{width:6.8em;text-align:right;font:inherit;font-size:13px;font-weight:600;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:5px;padding:4px 7px}
+.v:hover{border-color:var(--line2)}
+.v:focus{outline:none;border-color:var(--b);background:var(--surface)}
+.f input[type=range]{width:100%;margin:8px 0 0;height:14px;accent-color:var(--b)}
+.f select{font:inherit;font-size:12.5px;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:5px;padding:4px 6px;max-width:60%}
+.chk{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;color:var(--ink2);padding:7px 0 9px;cursor:pointer}
+.chk input{margin-top:2px;accent-color:var(--b)}
+.rail footer{padding:14px 20px 22px;color:var(--muted);font-size:12px}
+
+.main{padding:22px 24px 48px;display:grid;gap:18px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;min-width:0}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ph h3{margin:0;font-size:13.5px;font-weight:600}
+.ph .note{color:var(--muted);font-size:12.5px}
+.pb{padding:16px 18px}
+
+/* verdict */
+.verdict{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr)}
+.vl{padding:22px 22px 20px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
+.eyebrow{font-size:12.5px;color:var(--muted)}
+.vh{font-family:var(--serif);font-weight:600;font-size:clamp(30px,3.2vw,40px);line-height:1.05;letter-spacing:-0.01em}
+.vh.b{color:var(--b)} .vh.a{color:var(--a)}
+.vs{font-size:13px;color:var(--ink2);max-width:40ch}
+.bar{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px;margin-top:auto}
+.bar i{display:block;transition:flex-basis .35s ease}
+.bar .ia{background:var(--a)} .bar .ib{background:var(--b)}
+.barl{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:-6px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.st{padding:16px 18px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);min-width:0}
+.st:nth-child(3n){border-right:0}
+.st:nth-child(n+4){border-bottom:0}
+.st dt{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.st dt i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.st dd{margin:6px 0 0;font-family:var(--serif);font-weight:600;font-size:24px;letter-spacing:-0.01em;line-height:1.1;white-space:nowrap}
+.st small{display:block;color:var(--muted);font-size:12px;margin-top:4px;font-family:var(--sans)}
+
+/* chart panel */
+.tabs{display:inline-flex;gap:2px;background:var(--sunk);border:1px solid var(--line);border-radius:7px;padding:2px}
+.tabs button{border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:600;padding:5px 11px;border-radius:5px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.chartbox{position:relative;height:320px}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--ink2);margin-bottom:10px;flex-wrap:wrap}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:14px;height:3px;border-radius:2px;display:inline-block}
+.err{color:var(--muted)}
+
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+
+/* attribution */
+table.att{width:100%;border-collapse:collapse;font-size:13px}
+.att th{text-align:left;font-weight:600;font-size:12px;color:var(--muted);padding:0 0 8px;border-bottom:1px solid var(--line)}
+.att th:not(:first-child),.att td:not(:first-child){text-align:right}
+.att td{padding:8px 0;border-bottom:1px solid var(--line)}
+.att td.l{color:var(--ink2)}
+.att tr.sub td{font-weight:600;border-bottom:1px solid var(--line2)}
+.att tr.tot td{font-family:var(--serif);font-weight:600;font-size:16px;border-bottom:0;padding-top:11px}
+.att .ng{color:var(--muted)}
+.att .hd td{padding-top:14px;font-size:12px;font-weight:600;color:var(--muted);border-bottom:0}
+.att .hd:first-child td{padding-top:0}
+.att .chip{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
+
+/* heatmap */
+.scroll{overflow-x:auto}
+table.heat{border-collapse:separate;border-spacing:2px;width:100%;min-width:420px;font-size:12.5px}
+.heat th{font-weight:600;color:var(--muted);font-size:11.5px;padding:4px 2px}
+.heat th.c{text-align:left;font-weight:500}
+.heat td{padding:0}
+.heat td button{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;padding:9px 2px;border-radius:4px;font-weight:600;cursor:pointer}
+.heat td button:hover{box-shadow:inset 0 0 0 2px var(--ink)}
+.heat td button:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.heat td.cur button{box-shadow:inset 0 0 0 2px var(--ink)}
+.scale{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);margin-top:10px}
+.scale .g{flex:1;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--a),var(--surface) 50%,var(--b))}
+
+/* ledger */
+.tw{max-height:420px;overflow:auto}
+table.led{width:100%;border-collapse:collapse;font-size:13px;min-width:760px}
+.led th{position:sticky;top:0;background:var(--sunk);text-align:right;font-size:12px;font-weight:600;color:var(--muted);padding:9px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+.led th:first-child,.led td:first-child{text-align:left}
+.led td{text-align:right;padding:8px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+.led tr:last-child td{border-bottom:0}
+.led tr:hover td{background:var(--sunk)}
+.led td.pb2{color:var(--b);font-weight:600} .led td.pa{color:var(--a);font-weight:600}
+.led tr.end td{font-weight:600;background:color-mix(in srgb,var(--b) 6%,transparent)}
+
+details.method{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+details.method summary{cursor:pointer;padding:14px 18px;font-weight:600;font-size:13.5px;list-style:none;display:flex;justify-content:space-between}
+details.method summary::-webkit-details-marker{display:none}
+details.method summary::after{content:"Show";font-weight:500;color:var(--muted);font-size:12.5px}
+details.method[open] summary::after{content:"Hide"}
+.mg{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;padding:4px 18px 18px;border-top:1px solid var(--line)}
+.mg h4{font-size:12.5px;margin:14px 0 4px}
+.mg p{margin:0;color:var(--ink2);font-size:13px}
+
+@media (max-width:1280px){
+  .verdict{grid-template-columns:minmax(0,1fr)}
+  .vl{border-right:0;border-bottom:1px solid var(--line)}
+}
+@media (max-width:1100px){ .row2{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:860px){
+  .top{position:static}
+  .top .in{height:auto;flex-wrap:wrap;padding:12px 14px;gap:10px 14px}
+  .logo{flex:1 1 100%} .ctl{flex:1 1 auto} .ctl input[type=range]{flex:1;width:auto}
+  .app{display:flex;flex-direction:column;gap:14px;padding:14px 12px 32px}
+  .main{display:contents}
+  .main > *{order:3;min-width:0;max-width:100%}
+  .main > .verdict{order:1}
+  .rail{order:2;min-width:0;max-width:100%;position:static;height:auto;border:1px solid var(--line);border-radius:10px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .st:nth-child(3n){border-right:1px solid var(--line)} .st:nth-child(2n){border-right:0}
+  .st:nth-child(n+4){border-bottom:1px solid var(--line)} .st:nth-child(n+5){border-bottom:0}
+  .st dd{font-size:21px}
+  .chartbox{height:260px}
+}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <div class="logo"><div class="glyph" aria-hidden="true"><i></i><i></i></div><b>Flat vs SIP</b><span>Buy a flat, or rent and invest the difference</span></div>
+    <label class="ctl"><span>Horizon</span><input type="range" id="horizon" min="1" max="30" step="1"><output id="horizonOut"></output></label>
+    <div class="toggle" role="group" aria-label="Valuation basis">
+      <button type="button" data-mode="post">After sale and tax</button>
+      <button type="button" data-mode="pre">On paper</button>
+    </div>
+    <button type="button" class="ghost" id="reset">Reset</button>
+  </div>
+</header>
+
+<div class="app">
+  <aside class="rail" aria-label="Assumptions">
+    <header>
+      <h2>Assumptions</h2>
+      <p>Edit any value. Results update as you type.</p>
+      <div class="scen" id="scen"></div>
+    </header>
+    <div id="groups"></div>
+    <footer>Educational model, not financial advice. Your inputs are saved in this browser.</footer>
+  </aside>
+
+  <div class="main">
+    <section class="panel verdict" aria-live="polite">
+      <div class="vl">
+        <div class="eyebrow" id="vEye"></div>
+        <div class="vh" id="vHead"></div>
+        <div class="vs" id="vSub"></div>
+        <div class="bar" aria-hidden="true"><i class="ia" id="barA"></i><i class="ib" id="barB"></i></div>
+        <div class="barl"><span id="barLA"></span><span id="barLB"></span></div>
+      </div>
+      <dl class="stats">
+        <div class="st"><dt><i style="background:var(--a)"></i>A’s net worth</dt><dd id="sA"></dd><small id="sAf"></small></div>
+        <div class="st"><dt><i style="background:var(--b)"></i>B’s net worth</dt><dd id="sB"></dd><small id="sBf"></small></div>
+        <div class="st"><dt>Each person puts in</dt><dd id="sIn"></dd><small id="sInf"></small></div>
+        <div class="st"><dt><i style="background:var(--a)"></i>A’s return (XIRR)</dt><dd id="sXA"></dd><small>a year on the cash put in</small></div>
+        <div class="st"><dt><i style="background:var(--b)"></i>B’s return (XIRR)</dt><dd id="sXB"></dd><small>a year on the same cash</small></div>
+        <div class="st"><dt>Break-even flat growth</dt><dd id="sBE"></dd><small id="sBEf"></small></div>
+      </dl>
+    </section>
+
+    <section class="panel" aria-labelledby="chT">
+      <div class="ph">
+        <h3 id="chT">Net worth over time</h3>
+        <div class="tabs" role="tablist" aria-label="Chart" id="ctabs">
+          <button type="button" role="tab" data-c="worth" aria-selected="true">Net worth</button>
+          <button type="button" role="tab" data-c="gap" aria-selected="false">Lead</button>
+          <button type="button" role="tab" data-c="cost" aria-selected="false">Housing cost</button>
+        </div>
+      </div>
+      <div class="pb">
+        <div class="legend" id="legend"></div>
+        <div class="chartbox"><canvas id="chart" role="img" aria-label="Chart of the selected measure by year for A and B"></canvas></div>
+      </div>
+    </section>
+
+    <div class="row2">
+      <section class="panel" aria-labelledby="attT">
+        <div class="ph"><h3 id="attT">Attribution</h3><span class="note" id="attN"></span></div>
+        <div class="pb"><table class="att" id="att"></table></div>
+      </section>
+      <section class="panel" aria-labelledby="senT">
+        <div class="ph"><h3 id="senT">Sensitivity</h3><span class="note">B’s lead in ₹ Cr. Click a cell to load it.</span></div>
+        <div class="pb">
+          <div class="scroll"><table class="heat" id="heat"></table></div>
+          <div class="scale"><span>A ahead</span><span class="g"></span><span>B ahead</span></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel" aria-labelledby="ledT">
+      <div class="ph"><h3 id="ledT">Annual ledger</h3><span class="note">Housing cost paid each year, and net worth if cashed out at year end</span></div>
+      <div class="tw"><table class="led" id="led"></table></div>
+    </section>
+
+    <details class="method">
+      <summary>Methodology</summary>
+      <div class="mg">
+        <div><h4>Equal cash, every month</h4><p>Both start with the same savings. A uses them for the down payment, purchase costs and interiors. B pays the deposit, brokerage and furniture and invests the rest. Each month, whoever’s housing costs less invests the difference in a Nifty 50 index fund.</p></div>
+        <div><h4>Tax and exit</h4><p>Equity gains pay 12.5% LTCG plus cess above ₹1.25 L. The flat pays selling brokerage and LTCG on the gain over its purchase cost, unless Section 54 applies. The old regime gives A the 24(b) and, optionally, 80C deductions. “On paper” ignores tax and exit costs.</p></div>
+        <div><h4>Returns</h4><p>Flat prices, rent and running costs grow at constant yearly rates. The fund earns a constant return after costs. Real markets are bumpy; over 2000–2026 Nifty paths, the bumps moved B’s result by about ±₹1 Cr around this smooth case.</p></div>
+        <div><h4>Not modelled</h4><p>HRA exemption for B, short-term gains in year one, surcharge, moving costs and the timing of tax refunds.</p></div>
+      </div>
+    </details>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script>
+function simulate(p, opts) {
+  opts = opts || {};
+  const N = Math.round(p.horizon * 12);
+  const loan = p.price * (1 - p.dpPct);
+  const r = p.loanRate / 12;
+  const n = Math.round(p.tenure * 12);
+  const emi = loan <= 0 ? 0 : (r === 0 ? loan / n : loan * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1));
+  const purchaseCosts = p.price * (p.stamp + p.reg + p.buyBrok) + p.legal;
+  const acq = purchaseCosts + loan * p.procFee;
+  const costBasisHouse = p.price + purchaseCosts;
+
+  const needA = p.price * p.dpPct + acq + p.interiors;
+  const deposit0 = p.depMonths * p.rent;
+  const needB = deposit0 + p.rentBrokMonths * p.rent + p.renterFurn;
+  const upfront = Math.max(needA, needB);
+
+  const g = Math.pow(1 + (p.equityRet - p.ter), 1 / 12) - 1;
+  const h = Math.pow(1 + p.appreciation, 1 / 12) - 1;
+
+  let bal = loan, fundA = upfront - needA, basisA = fundA, fundB = upfront - needB, basisB = fundB;
+  let deposit = deposit0, yInt = 0, yPrin = 0, totalInterest = 0, totalTaxBenefit = 0;
+  let rentPaid = 0, ownCosts = 0;
+  const flows = [-upfront];
+  const yearly = [];
+  const record = (m) => {
+    const L = liquidate(p, m, h, bal, fundA, basisA, fundB, basisB, deposit, costBasisHouse);
+    yearly.push(Object.assign({ year: m / 12 }, L));
+  };
+  record(0);
+  let yCostA = 0, yCostB = 0;
+  const yearCosts = [];
+
+  for (let m = 1; m <= N; m++) {
+    const y = Math.ceil(m / 12), k = ((m - 1) % 12) + 1;
+    const esc = Math.pow(1 + p.costEsc, y - 1);
+    // Person A
+    let emiPaid = 0;
+    if (bal > 0.005 && m <= n) {
+      const interest = bal * r;
+      let principal = emi - interest;
+      if (principal > bal) principal = bal;
+      emiPaid = interest + principal;
+      bal -= principal;
+      yInt += interest; yPrin += principal; totalInterest += interest;
+    }
+    let costA = emiPaid + p.maint * esc;
+    if (k === 12) {
+      costA += (p.propTax + p.repairs + p.insurance) * esc;
+      if (p.regime === 'old') {
+        const benefit = p.slab * (Math.min(yInt, 200000) + (p.claim80C ? Math.min(yPrin, 150000) : 0));
+        costA -= benefit; totalTaxBenefit += benefit;
+      }
+      yInt = 0; yPrin = 0;
+    }
+    ownCosts += costA - emiPaid;
+    // Person B
+    const rentNow = p.rent * Math.pow(1 + p.rentEsc, y - 1);
+    let costB = rentNow;
+    rentPaid += rentNow;
+    if (k === 1 && y > 1) {
+      const target = p.depMonths * rentNow;
+      costB += target - deposit; deposit = target;
+    }
+    // equal budget: whoever spends less invests the difference
+    const budget = Math.max(costA, costB);
+    const sA = budget - costA, sB = budget - costB;
+    fundA = fundA * (1 + g) + sA; basisA += sA;
+    fundB = fundB * (1 + g) + sB; basisB += sB;
+    flows.push(-budget);
+    yCostA += costA; yCostB += costB;
+    if (k === 12) { yearCosts.push({ year: y, a: yCostA, b: yCostB }); yCostA = 0; yCostB = 0; }
+    if (m % 12 === 0) record(m);
+  }
+  if (N % 12 !== 0) record(N);
+  const end = yearly[yearly.length - 1];
+  const totalIn = -flows.reduce((s, x) => s + x, 0);
+  const mode = p.taxMode === 'pre' ? 'pre' : 'post';
+  const aNet = mode === 'pre' ? end.aPre : end.aNet;
+  const bNet = mode === 'pre' ? end.bPre : end.bNet;
+  let xa = null, xb = null;
+  if (!opts.fast) {
+    const fa = flows.slice(); fa[fa.length - 1] += aNet; xa = xirr(fa);
+    const fb = flows.slice(); fb[fb.length - 1] += bNet; xb = xirr(fb);
+  }
+  return { emi, loan, acq, upfront, needA, needB, totalIn, totalInterest, totalTaxBenefit,
+    rentPaid, ownCosts, yearly, yearCosts, end, aNet, bNet, gap: bNet - aNet, xa, xb, mode };
+}
+
+function liquidate(p, m, h, bal, fundA, basisA, fundB, basisB, deposit, costBasisHouse) {
+  const houseV = p.price * Math.pow(1 + h, m);
+  const saleCost = houseV * p.sellBrok;
+  const propGain = houseV - saleCost - costBasisHouse;
+  const propTax = p.sec54 ? 0 : Math.max(0, propGain) * p.propLTCG;
+  const eqTax = (f, b) => Math.max(0, f - b - p.ltcgExempt) * p.eqLTCG;
+  const taxA = eqTax(fundA, basisA), taxB = eqTax(fundB, basisB);
+  return {
+    houseV, saleCost, propTax, bal, fundA, taxA, fundB, taxB, deposit,
+    aNet: houseV - saleCost - propTax - bal + fundA - taxA,
+    bNet: fundB - taxB + deposit,
+    aPre: houseV - bal + fundA,
+    bPre: fundB + deposit,
+  };
+}
+
+function xirr(flows) {
+  const npv = (r) => { let s = 0, d = 1; for (let i = 0; i < flows.length; i++) { s += flows[i] / d; d *= 1 + r; } return s; };
+  let lo = -0.99 / 12, hi = 0.1;
+  let flo = npv(lo), fhi = npv(hi);
+  if (flo * fhi > 0) return null;
+  for (let i = 0; i < 100; i++) {
+    const mid = (lo + hi) / 2, fm = npv(mid);
+    if (flo * fm <= 0) { hi = mid; fhi = fm; } else { lo = mid; flo = fm; }
+  }
+  return Math.pow(1 + (lo + hi) / 2, 12) - 1;
+}
+
+function breakEvenAppreciation(p) {
+  const gapAt = (a) => simulate(Object.assign({}, p, { appreciation: a }), { fast: true }).gap;
+  let lo = -0.05, hi = 0.30, glo = gapAt(lo), ghi = gapAt(hi);
+  if (glo * ghi > 0) return null;
+  for (let i = 0; i < 50; i++) {
+    const mid = (lo + hi) / 2, gm = gapAt(mid);
+    if (glo * gm <= 0) { hi = mid; ghi = gm; } else { lo = mid; glo = gm; }
+  }
+  return (lo + hi) / 2;
+}
+
+
+const DEFAULTS = { price:1e7, dpPct:0.25, loanRate:0.08, tenure:20, appreciation:0.073, stamp:0.07, reg:0.01, buyBrok:0.01, legal:20000, procFee:0.0025, interiors:1e6,
+  maint:2000, propTax:50000, repairs:20000, insurance:1888, costEsc:0.05, rent:20000, rentEsc:0.07, rentBrokMonths:1, depMonths:2, renterFurn:300000,
+  equityRet:0.124, ter:0.0032, regime:'new', slab:0.312, claim80C:false, eqLTCG:0.13, ltcgExempt:125000, propLTCG:0.13, sellBrok:0.01, sec54:false, horizon:20, taxMode:'post' };
+const SCEN = [
+  ['Base case', {}],
+  ['Spreadsheet', { rentEsc:0.10, renterFurn:0, insurance:0, taxMode:'pre' }],
+  ['Cautious market', { equityRet:0.10, appreciation:0.06 }],
+  ['Property boom', { appreciation:0.10, rentEsc:0.08 }],
+];
+const GROUPS = [
+  { name:'Property and loan', open:true, fields:[
+    ['price','Flat price','inr',2e6,5e7,1e5],
+    ['dpPct','Down payment','pct',0.1,1,0.01],
+    ['loanRate','Home-loan rate','pct',0.05,0.14,0.0005],
+    ['tenure','Loan tenure','yrs',5,30,1],
+    ['appreciation','Flat price growth a year','pct',0,0.15,0.001],
+  ]},
+  { name:'Rent and investment', open:true, fields:[
+    ['rent','Rent a month, year 1','inr',5000,200000,500],
+    ['rentEsc','Rent increase a year','pct',0,0.15,0.005],
+    ['equityRet','Nifty 50 return a year','pct',0.04,0.18,0.001],
+    ['ter','Fund costs a year','pct',0,0.02,0.0001],
+    ['renterFurn','Renter’s furniture','inr',0,2e6,10000],
+    ['depMonths','Deposit, months of rent','mo',0,12,1],
+    ['rentBrokMonths','Brokerage, months of rent','mo',0,3,0.5],
+  ]},
+  { name:'Purchase costs', open:false, fields:[
+    ['stamp','Stamp duty','pct',0,0.1,0.0005],
+    ['reg','Registration','pct',0,0.03,0.0005],
+    ['buyBrok','Purchase brokerage','pct',0,0.03,0.0005],
+    ['legal','Legal and documents','inr',0,200000,1000],
+    ['procFee','Loan processing fee','pct',0,0.02,0.0005],
+    ['interiors','Furnishing and interiors','inr',0,5e6,10000],
+  ]},
+  { name:'Running costs', open:false, fields:[
+    ['maint','Maintenance a month','inr',0,30000,100],
+    ['propTax','Property tax a year','inr',0,300000,1000],
+    ['repairs','Repairs a year','inr',0,300000,1000],
+    ['insurance','Insurance a year','inr',0,50000,100],
+    ['costEsc','Cost increase a year','pct',0,0.15,0.005],
+  ]},
+  { name:'Tax and exit', open:false, fields:[
+    ['regime','Income-tax regime','select'],
+    ['slab','Tax slab incl. cess','pct',0,0.45,0.001],
+    ['claim80C','Claim 80C on principal (if your ₹1.5 L limit is free)','check'],
+    ['eqLTCG','Equity LTCG incl. cess','pct',0,0.3,0.001],
+    ['ltcgExempt','Tax-free equity gains','inr',0,500000,5000],
+    ['propLTCG','Property LTCG incl. cess','pct',0,0.3,0.001],
+    ['sellBrok','Selling brokerage','pct',0,0.03,0.0005],
+    ['sec54','Section 54: reinvest sale in a home','check'],
+  ]},
+];
+const META = {}; GROUPS.forEach(g => g.fields.forEach(f => META[f[0]] = f));
+
+const KEY = 'flat-vs-sip-v1';
+let p = Object.assign({}, DEFAULTS);
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s === 'object') for (const k in DEFAULTS) if (k in s) p[k] = s[k]; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {} };
+
+function inr(x, short) {
+  const s = x < 0 ? '−' : '', a = Math.abs(x);
+  if (a >= 1e7) return s + '₹' + (a / 1e7).toFixed(a >= 1e9 ? 0 : 2) + ' Cr';
+  if (a >= 1e5) return s + '₹' + (a / 1e5).toFixed(short ? 1 : 2) + ' L';
+  return s + '₹' + Math.round(a).toLocaleString('en-IN');
+}
+const pct = (x, d) => (x * 100).toFixed(d == null ? 1 : d).replace(/\.0+$|(\.\d*?)0+$/, '$1') + '%';
+function show(id, v) {
+  const t = META[id][2];
+  if (t === 'inr') return inr(v);
+  if (t === 'pct') return pct(v, 2);
+  if (t === 'yrs') return v + (v === 1 ? ' yr' : ' yrs');
+  if (t === 'mo') return v + ' mo';
+  return String(v);
+}
+const raw = (id, v) => META[id][2] === 'pct' ? +(v * 100).toFixed(4) : v;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+
+// scenarios
+function sameAs(over) { const t = Object.assign({}, DEFAULTS, over); return Object.keys(DEFAULTS).every(k => k === 'horizon' || t[k] === p[k]); }
+SCEN.forEach(([name, over]) => {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b._over = over;
+  b.addEventListener('click', () => { p = Object.assign({}, DEFAULTS, over, { horizon:p.horizon }); paintAll(); update(); });
+  $('scen').appendChild(b);
+});
+$('reset').addEventListener('click', () => { p = Object.assign({}, DEFAULTS); paintAll(); update(); });
+
+// groups
+const painters = [];
+GROUPS.forEach((g, gi) => {
+  const wrap = document.createElement('div'); wrap.className = 'grp';
+  const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = g.name;
+  btn.setAttribute('aria-expanded', String(g.open)); btn.setAttribute('aria-controls', 'g' + gi);
+  const body = document.createElement('div'); body.className = 'body'; body.id = 'g' + gi; body.hidden = !g.open;
+  btn.addEventListener('click', () => { const o = btn.getAttribute('aria-expanded') !== 'true'; btn.setAttribute('aria-expanded', String(o)); body.hidden = !o; });
+  wrap.appendChild(btn); wrap.appendChild(body);
+  g.fields.forEach(f => {
+    const [id, label, type, min, max, step] = f;
+    if (type === 'check') {
+      const l = document.createElement('label'); l.className = 'chk';
+      l.innerHTML = '<input type="checkbox"><span>' + esc(label) + '</span>';
+      const c = l.querySelector('input');
+      c.addEventListener('change', () => { p[id] = c.checked; update(); });
+      painters.push(() => c.checked = !!p[id]);
+      body.appendChild(l); return;
+    }
+    const w = document.createElement('div'); w.className = 'f';
+    if (type === 'select') {
+      w.innerHTML = '<div class="r"><label for="f_regime">' + esc(label) + '</label><select id="f_regime"><option value="new">New (no deductions)</option><option value="old">Old (24b, 80C)</option></select></div>';
+      const s = w.querySelector('select');
+      s.addEventListener('change', () => { p.regime = s.value; update(); });
+      painters.push(() => s.value = p.regime);
+      body.appendChild(w); return;
+    }
+    w.innerHTML = '<div class="r"><label for="f_' + id + '">' + esc(label) + '</label><input class="v" id="f_' + id + '" inputmode="decimal" autocomplete="off"></div>' +
+      '<input type="range" aria-label="' + esc(label) + '" min="' + raw(id, min) + '" max="' + raw(id, max) + '" step="' + raw(id, step) + '">';
+    const box = w.querySelector('.v'), rng = w.querySelector('input[type=range]');
+    painters.push(() => { if (document.activeElement !== box) box.value = show(id, p[id]); rng.value = raw(id, p[id]); });
+    box.addEventListener('focus', () => { box.value = raw(id, p[id]); box.select(); });
+    const commit = () => {
+      const n = parseFloat(String(box.value).replace(/[^0-9.\-]/g, ''));
+      if (isFinite(n)) { p[id] = Math.max(0, type === 'pct' ? n / 100 : n); if (id === 'tenure') p[id] = Math.max(1, Math.round(p[id])); update(); }
+      box.value = show(id, p[id]); rng.value = raw(id, p[id]);
+    };
+    box.addEventListener('blur', commit);
+    box.addEventListener('keydown', e => { if (e.key === 'Enter') { commit(); box.blur(); } });
+    rng.addEventListener('input', () => { const n = +rng.value; p[id] = type === 'pct' ? n / 100 : n; box.value = show(id, p[id]); update(); });
+    body.appendChild(w);
+  });
+  $('groups').appendChild(wrap);
+});
+
+const hz = $('horizon');
+hz.addEventListener('input', () => { p.horizon = +hz.value; update(); });
+const modeBtns = document.querySelectorAll('.toggle button');
+modeBtns.forEach(b => b.addEventListener('click', () => { p.taxMode = b.dataset.mode; paintTop(); update(); }));
+function paintTop() { hz.value = p.horizon; modeBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === p.taxMode))); }
+function paintScen() { [...$('scen').children].forEach(b => b.setAttribute('aria-pressed', String(sameAs(b._over)))); }
+function paintAll() { paintTop(); painters.forEach(f => f()); }
+
+// chart
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let chart = null, cmode = 'worth', last = null;
+const TITLES = { worth:'Net worth over time', gap:'B’s lead over A, by year', cost:'Housing cost per year' };
+document.querySelectorAll('#ctabs button').forEach((b, i, all) => {
+  b.addEventListener('click', () => { cmode = b.dataset.c; all.forEach(x => x.setAttribute('aria-selected', String(x === b))); buildChart(); });
+  b.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const n = all[(i + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length]; n.click(); n.focus(); } });
+});
+function legend(items) { $('legend').innerHTML = items.map(([c, t, dash]) => '<span><i style="background:' + c + (dash ? ';background:repeating-linear-gradient(90deg,' + c + ' 0 4px,transparent 4px 7px)' : '') + '"></i>' + esc(t) + '</span>').join(''); }
+function buildChart() {
+  if (typeof Chart === 'undefined') { $('chart').parentElement.innerHTML = '<p class="err">The chart library didn’t load. Reload the page to try again. Every other number still works.</p>'; return; }
+  if (chart) chart.destroy();
+  $('chT').textContent = TITLES[cmode];
+  Chart.defaults.font.family = 'Instrument Sans, system-ui, sans-serif';
+  Chart.defaults.font.size = 12;
+  Chart.defaults.color = css('--muted');
+  const A = css('--a'), B = css('--b'), line = css('--line');
+  const base = {
+    responsive:true, maintainAspectRatio:false, animation:{duration:250},
+    interaction:{mode:'index', intersect:false},
+    plugins:{ legend:{display:false}, tooltip:{backgroundColor:'#0E1A2B', titleColor:'#fff', bodyColor:'#DCE3EC', borderColor:'#2A374B', borderWidth:1, padding:10, cornerRadius:6,
+      callbacks:{ title: i => 'Year ' + i[0].label, label: c => ' ' + c.dataset.label + ': ' + inr(c.parsed.y) }}},
+    scales:{ x:{grid:{display:false}, border:{color:css('--line2')}, ticks:{maxRotation:0, autoSkipPadding:12}},
+      y:{grid:{color:line}, border:{display:false}, ticks:{callback: v => inr(v, true)}} }
+  };
+  let cfg;
+  if (cmode === 'worth') {
+    legend([[A, 'A buys the flat'], [B, 'B rents and invests']]);
+    const ln = (l, c) => ({ label:l, data:[], borderColor:c, backgroundColor:c + '1A', fill:'origin', borderWidth:2.25, pointRadius:0, pointHoverRadius:4, tension:0.25 });
+    cfg = { type:'line', data:{ labels:[], datasets:[ln('A', A), ln('B', B)] }, options:base };
+  } else if (cmode === 'gap') {
+    legend([[B, 'B ahead'], [A, 'A ahead']]);
+    cfg = { type:'bar', data:{ labels:[], datasets:[{ label:'Lead', data:[], backgroundColor:[], borderRadius:3, barPercentage:0.8, categoryPercentage:0.85 }] }, options:base };
+    cfg.options = JSON.parse(JSON.stringify({ animation:base.animation, responsive:true, maintainAspectRatio:false, interaction:base.interaction }));
+    cfg.options.plugins = { legend:{display:false}, tooltip:Object.assign({}, base.plugins.tooltip, { callbacks:{ title: i => 'Year ' + i[0].label, label: c => ' ' + (c.parsed.y >= 0 ? 'B ahead by ' : 'A ahead by ') + inr(Math.abs(c.parsed.y)) } }) };
+    cfg.options.scales = base.scales;
+  } else {
+    legend([[A, 'A: EMI and upkeep'], [B, 'B: rent and deposit top-ups']]);
+    const br = (l, c) => ({ label:l, data:[], backgroundColor:c, borderRadius:3, barPercentage:0.9, categoryPercentage:0.72 });
+    cfg = { type:'bar', data:{ labels:[], datasets:[br('A', A), br('B', B)] }, options:base };
+  }
+  chart = new Chart($('chart'), cfg);
+  if (last) fillChart(last);
+}
+function fillChart(s) {
+  if (!chart) return;
+  const post = s.mode === 'post', A = css('--a'), B = css('--b');
+  if (cmode === 'worth') {
+    chart.data.labels = s.yearly.map(y => +y.year.toFixed(1));
+    chart.data.datasets[0].data = s.yearly.map(y => post ? y.aNet : y.aPre);
+    chart.data.datasets[1].data = s.yearly.map(y => post ? y.bNet : y.bPre);
+  } else if (cmode === 'gap') {
+    const g = s.yearly.slice(1).map(y => post ? y.bNet - y.aNet : y.bPre - y.aPre);
+    chart.data.labels = s.yearly.slice(1).map(y => Math.round(y.year));
+    chart.data.datasets[0].data = g;
+    chart.data.datasets[0].backgroundColor = g.map(v => v >= 0 ? B : A);
+  } else {
+    chart.data.labels = s.yearCosts.map(y => y.year);
+    chart.data.datasets[0].data = s.yearCosts.map(y => y.a);
+    chart.data.datasets[1].data = s.yearCosts.map(y => y.b);
+  }
+  chart.update();
+}
+
+// heatmap
+function heatmap() {
+  const apps = [0.04,0.05,0.06,0.07,0.08,0.09,0.10], eqs = [0.08,0.09,0.10,0.11,0.12,0.13,0.14];
+  const grid = apps.map(a => eqs.map(e => simulate(Object.assign({}, p, {appreciation:a, equityRet:e}), {fast:true}).gap));
+  const maxAbs = Math.max(1, ...grid.flat().map(Math.abs));
+  const near = (arr, v) => arr.reduce((b, x, i) => Math.abs(x - v) < Math.abs(arr[b] - v) ? i : b, 0);
+  const ci = near(apps, p.appreciation), cj = near(eqs, p.equityRet);
+  let h = '<thead><tr><th class="c" scope="col">Flat ↓ / Nifty →</th>' + eqs.map(e => '<th scope="col">' + pct(e, 0) + '</th>').join('') + '</tr></thead><tbody>';
+  grid.forEach((row, i) => {
+    h += '<tr><th scope="row">' + pct(apps[i], 0) + '</th>';
+    row.forEach((g, j) => {
+      const k = Math.round(8 + 74 * Math.abs(g) / maxAbs);
+      const bg = 'color-mix(in srgb, var(' + (g >= 0 ? '--b' : '--a') + ') ' + k + '%, var(--surface))';
+      const txt = k > 50 ? 'var(--on)' : 'var(--ink)';
+      const lbl = (g >= 0 ? 'B ahead by ' : 'A ahead by ') + inr(Math.abs(g)) + ', flat growth ' + pct(apps[i], 0) + ', Nifty ' + pct(eqs[j], 0);
+      h += '<td class="' + (i === ci && j === cj ? 'cur' : '') + '"><button type="button" data-a="' + apps[i] + '" data-e="' + eqs[j] + '" title="' + lbl + '" aria-label="' + lbl + '" style="background:' + bg + ';color:' + txt + '">' + (g >= 0 ? '+' : '−') + (Math.abs(g) / 1e7).toFixed(1) + '</button></td>';
+    });
+    h += '</tr>';
+  });
+  $('heat').innerHTML = h + '</tbody>';
+}
+$('heat').addEventListener('click', e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  p.appreciation = +b.dataset.a; p.equityRet = +b.dataset.e; painters.forEach(f => f()); update();
+});
+
+let raf = 0;
+function update() { save(); cancelAnimationFrame(raf); raf = requestAnimationFrame(render); }
+
+function render() {
+  const s = simulate(p), e = s.end, H = p.horizon, post = s.mode === 'post';
+  last = s;
+  $('horizonOut').textContent = H + (H === 1 ? ' year' : ' years');
+  paintScen();
+
+  // verdict
+  const lead = Math.abs(s.gap), even = lead < 1e5, bWins = s.gap >= 0;
+  $('vEye').textContent = (post ? 'After sale and tax' : 'On paper') + ', at year ' + H;
+  const vh = $('vHead');
+  vh.className = 'vh ' + (even ? '' : bWins ? 'b' : 'a');
+  vh.textContent = even ? 'Roughly level' : (bWins ? 'Renting leads by ' : 'Buying leads by ') + inr(lead);
+  $('vSub').textContent = even ? 'Both paths end within ₹1 L of each other.'
+    : (bWins ? 'Renting and investing' : 'Buying the flat') + ' ends ' + (Math.max(s.aNet, s.bNet) / Math.max(1, Math.min(s.aNet, s.bNet))).toFixed(2) + '× richer on identical cash outflows.';
+  const tot = Math.max(1, Math.max(0, s.aNet) + Math.max(0, s.bNet));
+  $('barA').style.flexBasis = (100 * Math.max(0, s.aNet) / tot) + '%';
+  $('barB').style.flexBasis = (100 * Math.max(0, s.bNet) / tot) + '%';
+  $('barLA').textContent = 'A ' + Math.round(100 * Math.max(0, s.aNet) / tot) + '%';
+  $('barLB').textContent = 'B ' + Math.round(100 * Math.max(0, s.bNet) / tot) + '%';
+
+  $('sA').textContent = inr(s.aNet); $('sAf').textContent = 'Flat worth ' + inr(e.houseV);
+  $('sB').textContent = inr(s.bNet); $('sBf').textContent = 'Fund worth ' + inr(e.fundB);
+  $('sIn').textContent = inr(s.totalIn); $('sInf').textContent = inr(s.upfront) + ' on day one';
+  $('sXA').textContent = s.xa == null ? 'n/a' : pct(s.xa, 2);
+  $('sXB').textContent = s.xb == null ? 'n/a' : pct(s.xb, 2);
+  const be = breakEvenAppreciation(p);
+  $('sBE').textContent = be == null ? 'n/a' : pct(be, 2);
+  $('sBEf').textContent = be == null ? 'No growth rate changes the winner' : 'a year needed for A to draw level (you set ' + pct(p.appreciation, 1) + ')';
+
+  fillChart(s);
+
+  // attribution
+  const row = (l, v, cls) => '<tr class="' + (cls || '') + '"><td class="l">' + l + '</td><td' + (v < 0 ? ' class="ng"' : '') + '>' + (typeof v === 'string' ? v : inr(v)) + '</td></tr>';
+  const neg = v => v < 1 ? '₹0' : '−' + inr(v);
+  let t = '<thead><tr><th scope="col">Component</th><th scope="col">Year ' + H + '</th></tr></thead><tbody>';
+  t += '<tr class="hd"><td colspan="2"><span class="chip" style="background:var(--a)"></span>A buys the flat</td></tr>';
+  t += row('Flat at market value', e.houseV);
+  if (post) t += '<tr><td class="l">Selling brokerage</td><td class="ng">' + neg(e.saleCost) + '</td></tr>';
+  if (post) t += '<tr><td class="l">Tax on the flat’s gain' + (p.sec54 ? ' (Sec 54)' : '') + '</td><td class="ng">' + (p.sec54 ? '₹0' : neg(e.propTax)) + '</td></tr>';
+  if (e.bal > 1) t += '<tr><td class="l">Loan outstanding</td><td class="ng">' + neg(e.bal) + '</td></tr>';
+  if (e.fundA > 1) t += row('Side investments' + (post ? ', after tax' : ''), e.fundA - (post ? e.taxA : 0));
+  t += row('A’s net worth', s.aNet, 'sub');
+  t += '<tr class="hd"><td colspan="2"><span class="chip" style="background:var(--b)"></span>B rents and invests</td></tr>';
+  t += row('Index fund at market value', e.fundB);
+  if (post) t += '<tr><td class="l">Tax on fund gains</td><td class="ng">' + neg(e.taxB) + '</td></tr>';
+  t += row('Security deposit returned', e.deposit);
+  t += row('B’s net worth', s.bNet, 'sub');
+  t += '<tr class="tot"><td>' + (bWins ? 'B ahead by' : 'A ahead by') + '</td><td>' + inr(lead) + '</td></tr>';
+  $('att').innerHTML = t + '</tbody>';
+  $('attN').textContent = 'A paid ' + inr(s.totalInterest) + ' interest. B paid ' + inr(s.rentPaid) + ' rent.';
+
+  // ledger
+  let L = '<thead><tr><th scope="col">Year</th><th scope="col">A pays</th><th scope="col">B pays</th><th scope="col">Loan left</th><th scope="col">Flat value</th><th scope="col">B’s fund</th><th scope="col">A’s net worth</th><th scope="col">B’s net worth</th><th scope="col">Lead</th></tr></thead><tbody>';
+  s.yearly.forEach((y, i) => {
+    if (i === 0) return;
+    const c = s.yearCosts[i - 1] || { a:0, b:0 };
+    const a = post ? y.aNet : y.aPre, b = post ? y.bNet : y.bPre, g = b - a;
+    L += '<tr class="' + (i === s.yearly.length - 1 ? 'end' : '') + '"><td>' + Math.round(y.year) + '</td><td>' + inr(c.a) + '</td><td>' + inr(c.b) + '</td><td>' + (y.bal > 1 ? inr(y.bal) : '—') + '</td><td>' + inr(y.houseV) + '</td><td>' + inr(y.fundB) + '</td><td>' + inr(a) + '</td><td>' + inr(b) + '</td><td class="' + (g >= 0 ? 'pb2' : 'pa') + '">' + (g >= 0 ? 'B +' : 'A +') + inr(Math.abs(g)) + '</td></tr>';
+  });
+  $('led').innerHTML = L + '</tbody>';
+
+  heatmap();
+}
+
+paintAll();
+buildChart();
+render();
+const mq = window.matchMedia('(prefers-color-scheme: dark)');
+const retheme = () => { buildChart(); render(); };
+if (mq.addEventListener) mq.addEventListener('change', retheme);
+new MutationObserver(retheme).observe(document.documentElement, { attributes:true, attributeFilter:['data-theme'] });
+
+</script>
+</body>
+</html>

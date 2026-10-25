@@ -1,0 +1,11 @@
+# Python virtual environment and caches
+.venv/
+__pycache__/
+# Downloaded source data: re-fetched by the pipeline, never committed
+pipeline/raw/
+*.db
+*.zst
+# Intermediate pipeline/backtest outputs
+panel_monthly.csv
+bt_*.csv
+node_modules/
