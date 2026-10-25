@@ -1,6 +1,8 @@
 import pandas as pd, numpy as np, json
 from sim import simulate, BASE
-P = pd.read_csv('panel_monthly.csv', index_col=0, parse_dates=True)
+from pathlib import Path
+P = pd.read_csv(Path(__file__).resolve().parents[1] / 'data/processed/panel_monthly.csv', index_col=0, parse_dates=True)
+P['cpi'] = P['cpi_implied']   # the deflator behind the results recorded in CLAUDE.md
 hg = P['house_idx'].pct_change(); fg = P['fund_reg'].pct_change()
 def run(H):
     N=H*12; out=[]

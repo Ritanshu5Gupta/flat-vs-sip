@@ -25,6 +25,7 @@ Compares two people with identical cash: A buys a flat with a home loan; B rents
 - `web/data/market.json`: written there directly by the pipeline (no build step, so no second copy to drift). Small, committed.
 - `pipeline/`: Python. Download, clean, validate, then write `web/data/market.json`. `pipeline/raw/` is a download cache, never committed.
 - `pipeline/extract/`: one module per source; `python -m pipeline.extract` runs all, `python -m pipeline.extract.<name>` runs one. Raw responses cached once a day in `pipeline/raw/<source>/<date>.<ext>`; provenance in `pipeline/raw/manifest.json` (committed).
+- `pipeline/transform/`: raw → `data/processed/panel_monthly.csv` + `panel_metadata.json`, `data/quality_report.md`, `data/charts/`. `python -m pipeline` runs extract then transform (one command); `python -m pipeline.transform` rebuilds from cached raw files only. The build fails if any quality check fails; `pipeline/transform/quality.py` is the single definition of the checks.
 - `tests/`: `node --test "tests/*.test.js"` runs golden-output tests that lock the calculator's numbers; `python -m pytest tests` runs the offline pipeline tests. Python-vs-JS parity test to come.
 - Phase prompts are saved verbatim in `docs/prompts/phase-N.md`.
 - Pages stay static HTML/JS (no server). Re-run the pipeline monthly.
@@ -35,11 +36,13 @@ Compares two people with identical cash: A buys a flat with a home loan; B rents
 - Phase 3: fund NAV = UTI Nifty 50 regular (100822) before Jan 2013, direct (120716) from Jan 2013, spliced at the overlap and labelled as a splice wherever shown.
 - Phase 5: floating rates default to tenure extension, capped at a configurable maximum tenure; EMI is forced up if it no longer covers interest (no negative amortisation). Visible setting.
 - Phase 5 acceptance: every win rate shows the count of independent (non-overlapping) windows next to it.
-- Phase 3: CPI 2012-base 'Back' (2011 to May 2013) and 'Current' series differ in level by up to 6.2 points in the Jan–May 2013 overlap: chain-link on growth, never splice levels. Same for base 2012 → base 2024 (overlap Jan–Dec 2025; rent concept changes from 'Housing' to group 04.1 'Actual rental payments').
+- CPI/rent chaining (Phase 3, supersedes the 'Back 2011–12 → Current 2013 onward' wording): MoSPI's base-2012 'Current' Jan–May 2013 values are ~6% (housing) / ~3% (general) below both 'Back' and Current-from-June, which agree with each other. So Back runs to May 2013 and joins Current from Jun 2013 as is (same base); base 2024 is rescaled at its first month (Jan 2025) and its growth used from then. Linking at Jan 2013 would put a false +5.9% rent jump into Jun 2013. Owner to confirm.
 - Equity: niftyindices.com is never used (its terms bar automated collection). Fund NAV is the primary equity series. The stitched Nifty price CSVs are optional pre-2006 context, labelled secondary; not ingested.
 - Extract truncation guard: every extractor declares (first period, must-reach period, frequency) and fails if the response starts late, ends early or has a gap. Protects against MoSPI enforcing its documented 10-record limit for token-less calls.
 - Loan rate = repo + spread. Default spread = calculator loan rate minus latest repo (8.0% − 5.5% = 2.5%), configurable. Resets quarterly on the repo at the end of the previous quarter (EBLR practice). Months before Oct 2019 are labelled "approximation" in metadata (loans weren't repo-linked then).
 - Rent growth = CPI housing pieces chained on month-on-month growth: Back (2011–12) → Current base 2012 (2013 onward) → base 2024 "actual rents" group 04.1 (from its start), linked at overlap months. Pay-commission HRA step(s) smoothed; raw and smoothed both kept.
+- Rent step detection: month-on-month change above 3× the median absolute change of the previous 24 months, plus the same test on 3-month changes at 2.5× (the 2017 HRA rise was phased over Jul–Oct 2017 and never exceeds 3× in one month). Smoothing: growth inside the episode set to the prior 24-month median; the excess (2.33%) spread evenly over all earlier months, so levels from the step on are unchanged. Owner to confirm the method.
+- CPI cross-check: annual-average inflation of chained CPI vs QINN/QINR-implied, warning above 1.5 pp (2013 only: +3.6 pp). A warning, not a failure.
 - Phase 6a design doc: property volatility gets Geltner-style de-smoothing of the appraisal/average-based index, plus a separate, labelled single-property-risk setting.
 
 ## Data sources (tested)

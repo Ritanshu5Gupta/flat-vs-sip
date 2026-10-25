@@ -6,7 +6,6 @@ pipeline/raw/*
 !pipeline/raw/manifest.json
 *.db
 *.zst
-# Intermediate pipeline/backtest outputs
-panel_monthly.csv
+# Backtest scratch outputs
 bt_*.csv
 node_modules/
