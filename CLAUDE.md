@@ -23,7 +23,7 @@ Compares two people with identical cash: A buys a flat with a home loan; B rents
 - `web/`: the static site, the only folder that deploys. `web/model_core.js` is the single canonical engine; every page loads it.
 - `web/data/market.json`: written there directly by the pipeline (no build step, so no second copy to drift). Small, committed.
 - `pipeline/`: Python. Download, clean, validate, then write `web/data/market.json`. `pipeline/raw/` is a download cache, never committed.
-- `tests/`: `node --test tests/` runs golden-output tests that lock the calculator's numbers; Python-vs-JS parity test to come.
+- `tests/`: `node --test "tests/*.test.js"` runs golden-output tests that lock the calculator's numbers; Python-vs-JS parity test to come.
 - Pages stay static HTML/JS (no server). Re-run the pipeline monthly.
 - `pipeline/sim.py` is a Python port of `model_core.js` for research only. It matches the JS tool to four decimals (A ₹3.6750 Cr, B ₹6.9395 Cr on base case). Keep a parity test.
 
