@@ -22,10 +22,14 @@ BOUNDS = {
 MAX_AGE = {'fund': 1, 'fund_reg': 1, 'liquid': 1, 'repo': 1, 'loan_rate': 1,
            'cpi': 2, 'rent_idx_raw': 2, 'rent_idx': 2, 'house_idx': 9, 'house_real_idx': 9, 'cpi_implied': 9}
 MIN_CORR = 0.99
+MOSPI_START = '2011-01'
 CPI_DIVERGENCE_PP = 1.5
 
 
-def checks(p):
+FLAGS = {'real', 'interpolated', 'approximation', 'proxy', 'fallback', 'smoothed'}
+
+
+def checks(p, flags):
     """[(check, series, ok, detail)] for every rule. Never raises."""
     out = []
     end = p.index[-1].to_period('M')
@@ -47,6 +51,10 @@ def checks(p):
     r = p[['fund', 'fund_reg']]['2013-01':].pct_change(fill_method=None).dropna()
     corr = r.corr().iloc[0, 1]
     out.append(('fund vs fund_reg return correlation', 'fund', corr > MIN_CORR, f'{corr:.7f} on {len(r)} months from 2013 (where they differ); min {MIN_CORR}'))
+    for c in p:
+        has, flag = p[c].notna(), flags[c]
+        bad = (has & ~flag.isin(FLAGS)) | (~has & flag.notna())
+        out.append(('quality flag on every value', c, not bad.any(), ', '.join(f'{k} {v}' for k, v in flag.value_counts().items())))
     return out
 
 
@@ -86,7 +94,7 @@ def charts(p):
 
     fig, (a, b) = plt.subplots(2, 1, figsize=(9, 7), sharex=True)
     lines(a, [(p.rent_idx_raw, 'raw (chained CPI housing)', ORANGE, '-'), (p.rent_idx, 'smoothed', BLUE, '-')],
-          'Rent index, before and after smoothing the HRA step', 'index')
+          'Rent index, before and after removing the HRA step excess', 'index')
     lines(b, [(yoy(p.rent_idx_raw), 'raw', ORANGE, '-'), (yoy(p.rent_idx), 'smoothed', BLUE, '-')],
           'Rent growth, year on year', '% a year')
     fig.tight_layout(); paths['rent'] = CHARTS / 'rent_before_after.png'; fig.savefig(paths['rent'], dpi=130); plt.close(fig)
@@ -112,7 +120,7 @@ def charts(p):
     return paths
 
 
-def report(p, meta, results):
+def report(p, flags, meta, results):
     ok = all(r[2] for r in results)
     rel = lambda path: path.relative_to(REPORT.parent).as_posix()
     paths = charts(p)
@@ -125,18 +133,27 @@ def report(p, meta, results):
     for c in p:
         s = p[c].dropna()
         L.append(f"| `{c}` | {s.index[0]:%Y-%m} | {s.index[-1]:%Y-%m} | {len(s)} | {meta['columns'][c]} |")
+    L += ['', '## Quality flags (months per series)', '', '| Series | ' + ' | '.join(sorted(FLAGS)) + ' |', '|---|' + '---|' * len(FLAGS)]
+    for c in p:
+        n = flags[c].value_counts()
+        L.append(f'| `{c}` | ' + ' | '.join(str(n.get(k, '')) for k in sorted(FLAGS)) + ' |')
     L += ['', '## Splices and links', '', '| Series | Where | Factor | Note |', '|---|---|---|---|']
     L += [f"| {x['series']} | {x['date']} | ×{x['factor']} | face-value change, earlier NAVs rescaled |" for x in meta['face_value_splices']]
     L += [f"| {x['series']} | {x.get('link_date') or x.get('link_month')} | ×{x['factor']} | {x.get('how', 'chain-linked')} |" for x in meta['links']]
     L += ['', '## Rent step jumps (HRA)', '']
     if meta['rent_steps']:
-        L += ['| Episode | Excess growth removed | Baseline growth | Spread over |', '|---|---|---|---|']
-        L += [f"| {x['from']} to {x['to']} | {x['excess_pct']}% | {x['baseline_mom_pct']}% a month | {x['spread_over_months']} earlier months |" for x in meta['rent_steps']]
+        L += ['| Episode | Excess growth removed | Growth used instead | Median of |', '|---|---|---|---|']
+        L += [f"| {x['from']} to {x['to']} | {x['excess_pct']}% | {x['replacement_mom_pct']}% a month | {x['median_of_months']} surrounding months |" for x in meta['rent_steps']]
     else:
         L.append('No step jumps detected.')
+    cagr = lambda s: ((s.iloc[-1] / s.iloc[0]) ** (12 / (len(s) - 1)) - 1) * 100
+    r0 = p.loc[MOSPI_START:]
+    L += ['', f"Long-run rent growth {r0.index[0]:%b %Y} to {r0.index[-1]:%b %Y}: raw {cagr(r0.rent_idx_raw.dropna()):.2f}% a year, "
+          f"with the HRA excess removed {cagr(r0.rent_idx.dropna()):.2f}% a year (CPI {cagr(r0.cpi.dropna()):.2f}%). "
+          'Checked Jul 2021 and Jan 2024 (DA-linked HRA revisions): no visible step, not smoothed.']
     L += ['', f'![Rent before and after]({rel(paths["rent"])})', '',
           '## Chained CPI vs implied CPI', '',
-          f'Annual-average inflation (each year\'s average index vs the previous year\'s). Flag = gap above {CPI_DIVERGENCE_PP} pp (a warning, not a failure: the BIS deflator is not the same index).', '',
+          f'Annual-average inflation (each year\'s average index vs the previous year\'s). Flag = gap above {CPI_DIVERGENCE_PP} pp (a warning, not a failure). Accepted: the 2013 gap is a difference in the deflator BIS used; our chained MoSPI CPI is not adjusted toward it.', '',
           '| Year | Chained CPI | Implied | Gap (pp) | Flag |', '|---|---|---|---|---|']
     L += [f"| {y} | {r.cpi:.2f}% | {r.cpi_implied:.2f}% | {r.diff_pp:+.2f} | {'⚠️' if r.flag else ''} |" for y, r in cpi_divergence(p).iterrows()]
     L += ['', f'![CPI chained vs implied]({rel(paths["cpi"])})', '',
@@ -147,9 +164,9 @@ def report(p, meta, results):
     return ok
 
 
-def run(p, meta):
-    results = checks(p)
-    ok = report(p, meta, results)
+def run(p, flags, meta):
+    results = checks(p, flags)
+    ok = report(p, flags, meta, results)
     for r in results:
         if not r[2]:
             print(f'FAIL {r[0]} [{r[1]}]: {r[3]}')

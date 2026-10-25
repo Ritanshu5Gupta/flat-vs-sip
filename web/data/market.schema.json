@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "market.schema.json",
+  "title": "Flat vs SIP market data",
+  "description": "The data file the web pages read. Written by pipeline/transform/publish.py from the validated monthly panel.",
+  "type": "object",
+  "required": ["meta", "series", "stats"],
+  "additionalProperties": false,
+  "$defs": {
+    "month": {"type": "string", "pattern": "^(19|20)\\d{2}-(0[1-9]|1[0-2])$"},
+    "flag": {"enum": ["real", "interpolated", "approximation", "proxy", "fallback", "smoothed"]},
+    "name": {"enum": ["fund", "fund_reg", "liquid", "house_idx", "house_real_idx", "cpi", "cpi_implied", "rent_idx_raw", "rent_idx", "repo", "loan_rate"]}
+  },
+  "properties": {
+    "meta": {
+      "type": "object",
+      "required": ["generated_at", "pipeline_version", "git_commit", "git_dirty", "panel_end", "flag_meaning", "loan_rate", "series"],
+      "additionalProperties": false,
+      "properties": {
+        "generated_at": {"type": "string", "format": "date-time"},
+        "pipeline_version": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$"},
+        "git_commit": {"type": ["string", "null"], "pattern": "^[0-9a-f]{40}$"},
+        "git_dirty": {"type": "boolean", "description": "true if the code had uncommitted changes when this file was generated"},
+        "panel_end": {"$ref": "#/$defs/month"},
+        "flag_meaning": {"type": "object", "propertyNames": {"$ref": "#/$defs/flag"}, "additionalProperties": {"type": "string"}},
+        "loan_rate": {
+          "type": "object", "required": ["spread", "spread_basis", "approximation_before"],
+          "properties": {"spread": {"type": "number", "minimum": 0, "maximum": 0.1}, "spread_basis": {"type": "string"}, "approximation_before": {"$ref": "#/$defs/month"}}
+        },
+        "series": {
+          "type": "object", "propertyNames": {"$ref": "#/$defs/name"}, "minProperties": 11,
+          "additionalProperties": {
+            "type": "object",
+            "required": ["description", "source", "units", "frequency", "first", "last", "flags"],
+            "additionalProperties": false,
+            "properties": {
+              "description": {"type": "string", "minLength": 1},
+              "source": {"type": "string", "minLength": 1},
+              "units": {"type": "string", "minLength": 1},
+              "frequency": {"const": "monthly"},
+              "first": {"$ref": "#/$defs/month"},
+              "last": {"$ref": "#/$defs/month"},
+              "flags": {
+                "type": "array", "minItems": 1,
+                "description": "Runs of months sharing a quality flag: [flag, first month, last month]",
+                "items": {"type": "array", "prefixItems": [{"$ref": "#/$defs/flag"}, {"$ref": "#/$defs/month"}, {"$ref": "#/$defs/month"}], "items": false, "minItems": 3}
+              }
+            }
+          }
+        }
+      }
+    },
+    "series": {
+      "type": "object", "propertyNames": {"$ref": "#/$defs/name"}, "minProperties": 11,
+      "additionalProperties": {
+        "type": "object", "required": ["start", "values"], "additionalProperties": false,
+        "properties": {
+          "start": {"$ref": "#/$defs/month"},
+          "values": {"type": "array", "minItems": 12, "items": {"type": "number"}, "description": "One value per month from start, no gaps"}
+        }
+      }
+    },
+    "stats": {
+      "type": "object", "required": ["method", "series", "correlation"], "additionalProperties": false,
+      "properties": {
+        "method": {"type": "string"},
+        "series": {
+          "type": "object", "propertyNames": {"$ref": "#/$defs/name"},
+          "additionalProperties": {
+            "type": "object", "required": ["change", "frequency", "from", "to", "n", "mean_annual", "vol_annual"], "additionalProperties": false,
+            "properties": {
+              "change": {"enum": ["log change", "change in rate"]},
+              "frequency": {"enum": ["monthly", "quarterly"]},
+              "from": {"$ref": "#/$defs/month"}, "to": {"$ref": "#/$defs/month"},
+              "n": {"type": "integer", "minimum": 20},
+              "mean_annual": {"type": "number"},
+              "vol_annual": {"type": "number", "exclusiveMinimum": 0}
+            }
+          }
+        },
+        "correlation": {
+          "type": "object", "required": ["names", "frequency", "from", "to", "n", "matrix"], "additionalProperties": false,
+          "properties": {
+            "names": {"type": "array", "items": {"$ref": "#/$defs/name"}, "minItems": 2},
+            "frequency": {"const": "quarterly"},
+            "from": {"type": "string", "pattern": "^\\d{4}Q[1-4]$"}, "to": {"type": "string", "pattern": "^\\d{4}Q[1-4]$"},
+            "n": {"type": "integer", "minimum": 20},
+            "matrix": {"type": "array", "items": {"type": "array", "items": {"type": "number", "minimum": -1, "maximum": 1}}}
+          }
+        }
+      }
+    }
+  }
+}

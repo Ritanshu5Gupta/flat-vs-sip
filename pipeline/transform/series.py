@@ -98,25 +98,30 @@ def episodes(months):
     return runs
 
 
-def smooth_steps(s, steps, baseline_window=24):
-    """Smooth each step episode: inside it, monthly growth is set to the median growth of the
-    `baseline_window` months before it; the removed excess is spread evenly over every earlier month
-    of the series. So the step becomes a gradual catch-up, and levels from the episode on are kept.
-    (A pay-commission HRA revision catches up years of accrued pay growth in one go.)"""
+def smooth_steps(s, steps, around=6):
+    """Remove each step episode's excess growth: inside it, monthly growth is replaced by the median
+    growth of the `around` months on each side (12 in all), skipping flagged months. Every other
+    month keeps its own growth, so levels after an episode are lower than raw by the excess."""
     mom = np.log(s).diff()
     out = mom.copy()
     info = []
+    flagged = set(steps)
     for ep in episodes(steps):
-        i0 = s.index.get_loc(ep[0])
-        base = float(mom.iloc[max(1, i0 - baseline_window):i0].median())
+        i0, i1 = s.index.get_loc(ep[0]), s.index.get_loc(ep[-1])
+        near = [m for m in list(s.index[max(1, i0 - around):i0]) + list(s.index[i1 + 1:i1 + 1 + around]) if m not in flagged]
+        base = float(mom[near].median())
         excess = float((mom[ep] - base).sum())
         out[ep] = base
-        before = out.index[1:i0]   # month 0 has no growth
-        out[before] += excess / len(before)
-        info.append({'from': str(ep[0].date())[:7], 'to': str(ep[-1].date())[:7],
-                     'excess_pct': round(excess * 100, 2), 'baseline_mom_pct': round(base * 100, 3),
-                     'spread_over_months': len(before)})
+        info.append({'from': str(ep[0].date())[:7], 'to': str(ep[-1].date())[:7], 'excess_pct': round(excess * 100, 2),
+                     'replacement_mom_pct': round(base * 100, 3), 'median_of_months': len(near)})
     return s.iloc[0] * np.exp(out.fillna(0).cumsum()), info
+
+
+def extend_back(s, donor):
+    """Extend `s` to earlier months using `donor`'s growth: s[t] = s[first] * donor[t] / donor[first]."""
+    first = s.first_valid_index()
+    early = donor[donor.index < first].dropna()
+    return pd.concat([s[first] * early / donor[first], s.loc[first:]])
 
 
 def loan_rate(repo_m, spread):

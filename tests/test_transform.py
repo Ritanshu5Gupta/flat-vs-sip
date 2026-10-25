@@ -55,13 +55,22 @@ def test_detect_steps_one_month_jump_and_phased_step():
     assert flagged and all(months('2011-01', g).index[38] <= d <= months('2011-01', g).index[44] for d in flagged)
 
 
-def test_smooth_steps_preserves_level_from_the_step_on():
-    g = np.full(48, 0.004); g[30:33] = 0.02
+def test_smooth_steps_removes_the_excess_only():
+    g = np.full(48, 0.004); g[24:30] = 0.006; g[30:33] = 0.02     # 6 months before: 0.4%, 6 after: 0.6%
+    g[33:39] = 0.006
     s = months('2011-01', 100 * np.exp(np.cumsum(g)))
     out, info = S.smooth_steps(s, list(s.index[30:33]))
-    assert out.iloc[0] == pytest.approx(s.iloc[0]) and out.iloc[32:].values == pytest.approx(s.iloc[32:].values)
-    assert np.log(out).diff().iloc[30:33].values == pytest.approx(0.004)
-    assert info[0]['excess_pct'] == pytest.approx(4.8) and info[0]['spread_over_months'] == 29
+    assert out.iloc[:30].values == pytest.approx(s.iloc[:30].values)          # before: untouched
+    assert np.log(out).diff().iloc[30:33].values == pytest.approx(0.006)        # median of the 12 neighbours
+    assert out.iloc[-1] / s.iloc[-1] == pytest.approx(np.exp(-3 * 0.014))      # excess removed for good
+    assert info[0]['excess_pct'] == pytest.approx(4.2) and info[0]['median_of_months'] == 12
+
+
+def test_extend_back_uses_donor_growth():
+    s = months('2011-01', [100.0, 101.0])
+    donor = months('2010-11', [50.0, 55.0, 60.0, 61.0])
+    out = S.extend_back(s, donor)
+    assert list(out.round(4)) == [83.3333, 91.6667, 100.0, 101.0]
 
 
 def test_loan_rate_resets_on_previous_quarter_end_repo():

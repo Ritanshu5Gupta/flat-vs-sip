@@ -2,7 +2,7 @@
 import numpy as np
 def simulate(p, house_g=None, fund_g=None):
     N = int(round(p['horizon']*12)); loan = p['price']*(1-p['dpPct']); r = p['loanRate']/12; n = int(round(p['tenure']*12))
-    emi = loan*r*(1+r)**n/((1+r)**n-1)
+    emi = 0 if loan <= 0 else (loan/n if r == 0 else loan*r*(1+r)**n/((1+r)**n-1))   # as model_core.js
     purchase = p['price']*(p['stamp']+p['reg']+p['buyBrok'])+p['legal']; acq = purchase+loan*p['procFee']; basisH = p['price']+purchase
     needA = p['price']*p['dpPct']+acq+p['interiors']; dep = p['depMonths']*p['rent']; needB = dep+p['rentBrokMonths']*p['rent']+p['renterFurn']
     up = max(needA, needB)
