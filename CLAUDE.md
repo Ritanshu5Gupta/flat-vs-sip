@@ -13,6 +13,7 @@ Compares two people with identical cash: A buys a flat with a home loan; B rents
 - The owner is strong in finance, newer to web development. When introducing a concept (Git, virtual environments, APIs, JSON schemas, CI, deployment), explain it in 2–3 plain sentences the first time.
 - Work in small, reviewable steps. End every phase with a checkpoint summary: what was built, how it was verified, what's still uncertain.
 - Never hardcode secrets. Never commit large data files. If a source's terms or rate limits are unclear, ask before scraping it.
+- The owner doesn't run Git commands. Claude commits, and at the end of each phase pushes to the private GitHub repo `Ritanshu5Gupta/flat-vs-sip` via `gh`, only after all tests pass.
 
 ## Target product: three pages, one app
 1. **Calculator**: the existing tool (`web/index.html`, maths in `web/model_core.js`). Smooth constant growth rates.
