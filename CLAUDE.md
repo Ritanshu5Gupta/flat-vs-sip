@@ -17,7 +17,7 @@ Compares two people with identical cash: A buys a flat with a home loan; B rents
 
 ## Target product: three pages, one app
 1. **Calculator**: the existing tool (`web/index.html`, maths in `web/model_core.js`). Smooth constant growth rates.
-2. **Backtest**: pick a start date and horizon; replay real historical paths for flat prices, fund NAV, rent, inflation and loan rates. Show nominal and inflation-adjusted results.
+2. **Backtest** (`web/backtest.html`, built Phase 5): pick a start date and horizon; replay real historical paths for flat prices, fund NAV, rent, inflation and loan rates. Show nominal and inflation-adjusted results. Reads `web/data/market.json`, so it must be served over HTTP (`python -m http.server 8000 --directory web`, or the `web` entry in `.claude/launch.json`); opened as a file it shows how to do that.
 3. **Monte Carlo**: thousands of random paths using volatility and correlation estimated from the same data; show the distribution and the probability that renting wins.
 
 ## Architecture
@@ -27,7 +27,9 @@ Compares two people with identical cash: A buys a flat with a home loan; B rents
 - `pipeline/extract/`: one module per source; `python -m pipeline.extract` runs all, `python -m pipeline.extract.<name>` runs one. Raw responses cached once a day in `pipeline/raw/<source>/<date>.<ext>`; provenance in `pipeline/raw/manifest.json` (committed).
 - `pipeline/transform/`: raw → `data/processed/panel_monthly.csv` + `panel_metadata.json`, `data/quality_report.md`, `data/charts/`. `python -m pipeline` runs extract then transform (one command); `python -m pipeline.transform` rebuilds from cached raw files only. The build fails if any quality check fails; `pipeline/transform/quality.py` is the single definition of the checks.
 - `web/data/market.json`: written by `pipeline/transform/publish.py` only after every quality check passes; shape fixed by `web/data/market.schema.json`. `meta.git_commit` is the code commit it was built from (`git_dirty` true if there were uncommitted changes). Workflow: commit code, then run `python -m pipeline`, then commit the data.
-- **One test command: `python -m pytest tests`.** It runs the extract and transform unit tests, the data-quality checks on the committed panel, the market.json schema/size/consistency tests, the Python-vs-JS parity tests (via Node) and the calculator golden tests (`node --test "tests/*.test.js"`, also runnable alone).
+- **One test command: `python -m pytest tests`.** It runs the extract and transform unit tests, the data-quality checks on the committed panel, the market.json schema/size/consistency tests, the Python-vs-JS parity tests (smooth inputs, real historical windows, loan-rate shocks; via Node) and the Node tests (`node --test "tests/*.test.js"`: calculator goldens and backtest checks, also runnable alone). `tests/engine.js` loads the engine and market data for the Node tests.
+- Engine API (`web/model_core.js`): `simulate(p, {paths, reset, maxTenureYears})` (paths optional; without them the output is bit-identical to the frozen calculator), `backtest(params, market, 'YYYY-MM', years, options)`, `backtestAll(params, market, years, options)` → `{results, n, bWins, independent}`. Options: entryMode 'same flat'|'same deal', strict, spread, reset 'tenure'|'emi', maxTenureYears, rent/loan/costs 'historical'|'fixed', fund 'fund'|'fund_reg'.
+- `web/backtest.html` copies the calculator's stylesheet verbatim plus a few additions; keep them in step by hand until a shared stylesheet is approved. The calculator's only change is a header link to the backtest.
 - `pipeline/__init__.py` holds `__version__`; bump it when the pipeline's output can change.
 - Phase prompts are saved verbatim in `docs/prompts/phase-N.md`.
 - Pages stay static HTML/JS (no server). Re-run the pipeline monthly.
@@ -49,6 +51,10 @@ Compares two people with identical cash: A buys a flat with a home loan; B rents
 - Every panel value carries a quality flag (`data/processed/panel_flags.csv`, run-length in market.json): real / interpolated (house and implied CPI between mid-quarter months) / approximation (loan_rate before Oct 2019) / proxy / fallback / smoothed. Monte Carlo stats use only real and smoothed values.
 - market.json stats: house prices on published quarterly changes (×4 mean, ×2 vol), other series on monthly changes; correlations on quarterly changes of quarterly averages over the common window (2011Q2+).
 - `pipeline/sim.py` now handles a zero loan rate as `model_core.js` does (found by the parity test).
+- Backtest (Phase 5): loan rate in month m of a window = market loan_rate(start + m) − default spread + chosen spread; the first month's rate sets the opening EMI. A reset keeps the EMI and moves the end date (cap default 30 years from start) or, by setting, recomputes the EMI; EMI is forced up if it stops covering interest. Rent and running costs step yearly on the rent/CPI index, as the calculator steps on its fixed rates. Real = start-month rupees via chained CPI.
+- Strict mode excludes proxy, fallback and approximation months; 'smoothed' (2017 rent) is allowed. With historical loan rates nothing before Oct 2019 qualifies, so strict leaves no 10- or 15-year window (the page says so).
+- Win rates always show the independent-window count: greedy non-overlapping windows from the first valid start. Today: 1 at 10 and 15 years, 3 at 5 years.
+- The prototype reproduction (25/25 at 15y, 61/85 at 10y) uses same deal, fixed 7% rent, 8% loan, 5% costs and the regular-plan fund (`tests/backtest.test.js`).
 - Phase 6a design doc: property volatility gets Geltner-style de-smoothing of the appraisal/average-based index, plus a separate, labelled single-property-risk setting.
 
 ## Open questions (owner to decide later; calculator stays frozen meanwhile)
@@ -76,13 +82,13 @@ Compares two people with identical cash: A buys a flat with a home loan; B rents
 - User enters today's rent for their own flat (locality level). History only supplies rent **growth** (CPI housing, optionally a city or state series), plus an optional "my area vs average" adjustment slider.
 - No locality-level rent database is needed or planned.
 
-## First backtest results (base case, real flat and fund paths)
-- 15-year windows, starts 2009–2011: renting ahead in 25/25.
-- 10-year windows, starts 2009–2016: renting ahead in 61/85. Buying won only for 2009–11 property-boom entries.
-- A's outcome spread across start dates was ~2.7×, B's ~1.9×. Entry timing hits the buyer harder.
+## Backtest results (base case)
+- Prototype settings (same deal, fixed rent/loan/costs): 15-year windows, starts 2009–2011: renting ahead in 25/25. 10-year windows, starts 2009–2016: 61/85. Buying won only for 2009–10 entries.
+- Page defaults (same flat, all historical): 25/25 and 62/85. Historical loan rates (EBLR rule, mostly above 8% in 2009–2019) add 2 renting wins; same-flat scaling (2009 price-to-rent 22× vs 42× today) takes 1 back.
+- Each count rests on ONE independent window. A's outcome spread across start dates was ~2.7×, B's ~1.9×. Entry timing hits the buyer harder.
 
 ## Next steps
 1. Set up the repo and a Python environment. Make the pipeline download FRED, AMFI/mfapi and MoSPI data itself.
 2. Ingest CPI housing for rent growth, and repo-based loan-rate paths.
 3. Write `data/market.json` and a parity test (Python vs JS).
-4. Build the Backtest page, then the Monte Carlo page.
+4. Build the Backtest page (done, Phase 5), then the Monte Carlo page.

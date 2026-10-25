@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flat vs SIP — backtest on real history</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --canvas:#EEF0F3; --surface:#FFFFFF; --sunk:#F5F6F8; --ink:#0E1A2B; --ink2:#3B4759; --muted:#6A7586; --line:#DFE3E9; --line2:#C9D0DA;
+  --a:#A8702F; --b:#1F4FA3; --pos:#1F4FA3; --neg:#A8702F; --on:#FFFFFF; --head:#0E1A2B; --headink:#E7ECF3; --headmuted:#93A0B4;
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --sans:"Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --canvas:#0A101B; --surface:#111927; --sunk:#162031; --ink:#E6EBF2; --ink2:#C2CAD6; --muted:#8B97A9; --line:#222D3E; --line2:#2E3A4D;
+    --a:#D49A57; --b:#79A0EE; --pos:#79A0EE; --neg:#D49A57; --on:#0A101B; --head:#060B13; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --canvas:#0A101B; --surface:#111927; --sunk:#162031; --ink:#E6EBF2; --ink2:#C2CAD6; --muted:#8B97A9; --line:#222D3E; --line2:#2E3A4D;
+  --a:#D49A57; --b:#79A0EE; --pos:#79A0EE; --neg:#D49A57; --on:#0A101B; --head:#060B13; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--canvas);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums lining-nums;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:20;background:var(--head)}
+:focus-visible{outline:2px solid var(--b);outline-offset:2px}
+button{font:inherit}
+
+/* header */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(--head);color:var(--headink);border-bottom:1px solid #1C2738}
+.top .in{display:flex;align-items:center;gap:22px;padding:0 24px;height:56px}
+.logo{display:flex;align-items:center;gap:11px;margin-right:auto;min-width:0}
+.glyph{width:22px;height:22px;display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.glyph i{display:block;border-radius:2px} .glyph i:first-child{background:#D49A57} .glyph i:last-child{background:#79A0EE}
+.logo b{font-size:15px;font-weight:600;letter-spacing:-0.01em;white-space:nowrap}
+.logo span{color:var(--headmuted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctl{display:flex;align-items:center;gap:10px;color:var(--headmuted);font-size:12.5px;white-space:nowrap}
+.ctl input[type=range]{width:150px;accent-color:#79A0EE}
+.ctl output{color:#fff;font-weight:600;font-size:13.5px;min-width:52px}
+.toggle{display:inline-flex;border:1px solid #2A374B;border-radius:7px;padding:2px}
+.toggle button{border:0;background:transparent;color:var(--headmuted);font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:5px;cursor:pointer}
+.toggle button[aria-pressed=true]{background:#E7ECF3;color:#0E1A2B}
+.ghost{border:1px solid #2A374B;background:transparent;color:var(--headink);font-size:12.5px;font-weight:600;padding:6px 11px;border-radius:7px;cursor:pointer}
+.ghost:hover{border-color:#4A5A72}
+
+/* layout */
+.app{display:grid;grid-template-columns:316px minmax(0,1fr);align-items:start}
+.rail{position:sticky;top:calc(56px + env(safe-area-inset-top,0px));height:calc(100vh - 56px - env(safe-area-inset-top,0px));overflow:auto;background:var(--surface);border-right:1px solid var(--line)}
+.rail header{padding:18px 20px 12px;border-bottom:1px solid var(--line)}
+.rail h2{font-size:13px;font-weight:600;margin:0;color:var(--ink)}
+.rail header p{margin:3px 0 12px;color:var(--muted);font-size:12.5px}
+.scen{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.scen button{border:1px solid var(--line);background:var(--sunk);color:var(--ink2);font-size:12px;font-weight:600;padding:6px 8px;border-radius:6px;cursor:pointer;text-align:left}
+.scen button:hover{border-color:var(--line2);color:var(--ink)}
+.scen button[aria-pressed=true]{border-color:var(--ink);color:var(--ink);background:var(--surface)}
+.grp{border-bottom:1px solid var(--line)}
+.grp > button{width:100%;display:flex;justify-content:space-between;align-items:center;background:none;border:0;padding:13px 20px;cursor:pointer;color:var(--ink);font-size:13px;font-weight:600;text-align:left}
+.grp > button::after{content:"";width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg);margin-top:-4px;transition:transform .15s}
+.grp > button[aria-expanded=false]::after{transform:rotate(-45deg);margin-top:0}
+.grp .body{padding:0 20px 10px}
+.grp .body[hidden]{display:none}
+.f{padding:7px 0 9px}
+.f .r{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.f label{font-size:12.5px;color:var(--ink2)}
+.v{width:6.8em;text-align:right;font:inherit;font-size:13px;font-weight:600;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:5px;padding:4px 7px}
+.v:hover{border-color:var(--line2)}
+.v:focus{outline:none;border-color:var(--b);background:var(--surface)}
+.f input[type=range]{width:100%;margin:8px 0 0;height:14px;accent-color:var(--b)}
+.f select{font:inherit;font-size:12.5px;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:5px;padding:4px 6px;max-width:60%}
+.chk{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;color:var(--ink2);padding:7px 0 9px;cursor:pointer}
+.chk input{margin-top:2px;accent-color:var(--b)}
+.rail footer{padding:14px 20px 22px;color:var(--muted);font-size:12px}
+
+.main{padding:22px 24px 48px;display:grid;gap:18px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;min-width:0}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ph h3{margin:0;font-size:13.5px;font-weight:600}
+.ph .note{color:var(--muted);font-size:12.5px}
+.pb{padding:16px 18px}
+
+/* verdict */
+.verdict{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr)}
+.vl{padding:22px 22px 20px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
+.eyebrow{font-size:12.5px;color:var(--muted)}
+.vh{font-family:var(--serif);font-weight:600;font-size:clamp(30px,3.2vw,40px);line-height:1.05;letter-spacing:-0.01em}
+.vh.b{color:var(--b)} .vh.a{color:var(--a)}
+.vs{font-size:13px;color:var(--ink2);max-width:40ch}
+.bar{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px;margin-top:auto}
+.bar i{display:block;transition:flex-basis .35s ease}
+.bar .ia{background:var(--a)} .bar .ib{background:var(--b)}
+.barl{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:-6px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.st{padding:16px 18px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);min-width:0}
+.st:nth-child(3n){border-right:0}
+.st:nth-child(n+4){border-bottom:0}
+.st dt{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.st dt i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.st dd{margin:6px 0 0;font-family:var(--serif);font-weight:600;font-size:24px;letter-spacing:-0.01em;line-height:1.1;white-space:nowrap}
+.st small{display:block;color:var(--muted);font-size:12px;margin-top:4px;font-family:var(--sans)}
+
+/* chart panel */
+.tabs{display:inline-flex;gap:2px;background:var(--sunk);border:1px solid var(--line);border-radius:7px;padding:2px}
+.tabs button{border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:600;padding:5px 11px;border-radius:5px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.chartbox{position:relative;height:320px}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--ink2);margin-bottom:10px;flex-wrap:wrap}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:14px;height:3px;border-radius:2px;display:inline-block}
+.err{color:var(--muted)}
+
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+
+/* attribution */
+table.att{width:100%;border-collapse:collapse;font-size:13px}
+.att th{text-align:left;font-weight:600;font-size:12px;color:var(--muted);padding:0 0 8px;border-bottom:1px solid var(--line)}
+.att th:not(:first-child),.att td:not(:first-child){text-align:right}
+.att td{padding:8px 0;border-bottom:1px solid var(--line)}
+.att td.l{color:var(--ink2)}
+.att tr.sub td{font-weight:600;border-bottom:1px solid var(--line2)}
+.att tr.tot td{font-family:var(--serif);font-weight:600;font-size:16px;border-bottom:0;padding-top:11px}
+.att .ng{color:var(--muted)}
+.att .hd td{padding-top:14px;font-size:12px;font-weight:600;color:var(--muted);border-bottom:0}
+.att .hd:first-child td{padding-top:0}
+.att .chip{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
+
+/* heatmap */
+.scroll{overflow-x:auto}
+table.heat{border-collapse:separate;border-spacing:2px;width:100%;min-width:420px;font-size:12.5px}
+.heat th{font-weight:600;color:var(--muted);font-size:11.5px;padding:4px 2px}
+.heat th.c{text-align:left;font-weight:500}
+.heat td{padding:0}
+.heat td button{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;padding:9px 2px;border-radius:4px;font-weight:600;cursor:pointer}
+.heat td button:hover{box-shadow:inset 0 0 0 2px var(--ink)}
+.heat td button:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.heat td.cur button{box-shadow:inset 0 0 0 2px var(--ink)}
+.scale{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);margin-top:10px}
+.scale .g{flex:1;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--a),var(--surface) 50%,var(--b))}
+
+/* ledger */
+.tw{max-height:420px;overflow:auto}
+table.led{width:100%;border-collapse:collapse;font-size:13px;min-width:760px}
+.led th{position:sticky;top:0;background:var(--sunk);text-align:right;font-size:12px;font-weight:600;color:var(--muted);padding:9px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+.led th:first-child,.led td:first-child{text-align:left}
+.led td{text-align:right;padding:8px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+.led tr:last-child td{border-bottom:0}
+.led tr:hover td{background:var(--sunk)}
+.led td.pb2{color:var(--b);font-weight:600} .led td.pa{color:var(--a);font-weight:600}
+.led tr.end td{font-weight:600;background:color-mix(in srgb,var(--b) 6%,transparent)}
+
+details.method{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+details.method summary{cursor:pointer;padding:14px 18px;font-weight:600;font-size:13.5px;list-style:none;display:flex;justify-content:space-between}
+details.method summary::-webkit-details-marker{display:none}
+details.method summary::after{content:"Show";font-weight:500;color:var(--muted);font-size:12.5px}
+details.method[open] summary::after{content:"Hide"}
+.mg{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;padding:4px 18px 18px;border-top:1px solid var(--line)}
+.mg h4{font-size:12.5px;margin:14px 0 4px}
+.mg p{margin:0;color:var(--ink2);font-size:13px}
+
+@media (max-width:1280px){
+  .verdict{grid-template-columns:minmax(0,1fr)}
+  .vl{border-right:0;border-bottom:1px solid var(--line)}
+}
+@media (max-width:1100px){ .row2{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:860px){
+  .top{position:static}
+  .top .in{height:auto;flex-wrap:wrap;padding:12px 14px;gap:10px 14px}
+  .logo{flex:1 1 100%} .ctl{flex:1 1 auto} .ctl input[type=range]{flex:1;width:auto}
+  .app{display:flex;flex-direction:column;gap:14px;padding:14px 12px 32px}
+  .main{display:contents}
+  .main > *{order:3;min-width:0;max-width:100%}
+  .main > .verdict{order:1}
+  .rail{order:2;min-width:0;max-width:100%;position:static;height:auto;border:1px solid var(--line);border-radius:10px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .st:nth-child(3n){border-right:1px solid var(--line)} .st:nth-child(2n){border-right:0}
+  .st:nth-child(n+4){border-bottom:1px solid var(--line)} .st:nth-child(n+5){border-bottom:0}
+  .st dd{font-size:21px}
+  .chartbox{height:260px}
+}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+/* backtest additions */
+a.ghost{text-decoration:none;display:inline-block}
+.f select.wide{max-width:none;width:9.5em}
+.hist{display:inline-block;font-size:12px;font-weight:600;color:var(--ink2);background:var(--sunk);border:1px dashed var(--line2);border-radius:5px;padding:3px 8px}
+.f .src{display:block;font-size:11.5px;color:var(--muted);margin-top:3px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;padding:2px;background:var(--sunk)}
+.seg button{border:0;background:transparent;color:var(--muted);font-size:12px;font-weight:600;padding:5px 9px;border-radius:5px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.cov{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12.5px;color:var(--ink2)}
+.cov b{font-weight:600;color:var(--ink)}
+.cov .warn{color:var(--a);font-weight:600}
+.chips{display:inline-flex;gap:4px;flex-wrap:wrap;margin-left:4px}
+.chip2{display:inline-block;border-radius:4px;padding:1px 6px;font-size:11.5px;background:var(--sunk);border:1px solid var(--line)}
+.chip2.bad{border-color:var(--a);color:var(--a)}
+table.sens{width:100%;border-collapse:collapse;font-size:13px}
+.sens th{text-align:right;font-size:12px;font-weight:600;color:var(--muted);padding:0 0 8px;border-bottom:1px solid var(--line)}
+.sens th:first-child,.sens td:first-child{text-align:left}
+.sens td{text-align:right;padding:8px 0;border-bottom:1px solid var(--line)}
+.sens tr:last-child td{border-bottom:0}
+.sens .cur{font-weight:600}
+.msg{padding:22px;color:var(--ink2)}
+.msg code{background:var(--sunk);padding:1px 5px;border-radius:4px}
+.mg ul{margin:4px 0 0;padding-left:18px;color:var(--ink2);font-size:13px}
+.mg li{margin:2px 0}
+.chartbox.short{height:260px}
+@media (max-width:860px){ .chartbox.short{height:230px} }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <div class="logo"><div class="glyph" aria-hidden="true"><i></i><i></i></div><b>Flat vs SIP</b><span>Backtest on real history</span></div>
+    <a class="ghost" href="index.html">Calculator</a>
+    <label class="ctl"><span>Horizon</span><input type="range" id="horizon" min="1" max="17" step="1"><output id="horizonOut"></output></label>
+    <div class="toggle" role="group" aria-label="Rupees">
+      <button type="button" data-real="0">Nominal</button>
+      <button type="button" data-real="1">Real</button>
+    </div>
+    <div class="toggle" role="group" aria-label="Valuation basis">
+      <button type="button" data-mode="post">After sale and tax</button>
+      <button type="button" data-mode="pre">On paper</button>
+    </div>
+    <button type="button" class="ghost" id="reset">Reset</button>
+  </div>
+</header>
+
+<div class="app">
+  <aside class="rail" aria-label="Assumptions">
+    <header>
+      <h2>Backtest</h2>
+      <p>Replays real monthly prices, rents, fund returns, inflation and loan rates from a past start date.</p>
+    </header>
+    <div class="grp">
+      <button type="button" aria-expanded="true" aria-controls="gb">Window and method</button>
+      <div class="body" id="gb">
+        <div class="f"><div class="r"><label for="start">Start month</label><select id="start" class="wide"></select></div></div>
+        <div class="f"><div class="r"><span id="emL">Entry</span>
+          <div class="seg" role="group" aria-labelledby="emL"><button type="button" data-em="same flat">Same flat</button><button type="button" data-em="same deal">Same deal</button></div></div>
+          <span class="src" id="emNote"></span></div>
+        <label class="chk"><input type="checkbox" id="strict"><span>Strict: only windows with no proxy, fallback or approximated data</span></label>
+        <div class="f"><div class="r"><label for="f_spread">Loan spread over repo</label><input class="v" id="f_spread" inputmode="decimal" autocomplete="off"></div>
+          <input type="range" aria-label="Loan spread over repo" id="r_spread" min="0" max="5" step="0.05"></div>
+        <div class="f"><div class="r"><label for="reset_mode">When the rate resets</label><select id="reset_mode" class="wide"><option value="tenure">Extend tenure</option><option value="emi">Change EMI</option></select></div></div>
+        <div class="f"><div class="r"><label for="f_maxten">Longest tenure allowed</label><input class="v" id="f_maxten" inputmode="decimal" autocomplete="off"></div></div>
+      </div>
+    </div>
+    <div id="groups"></div>
+    <footer>Educational model, not financial advice. Your inputs are saved in this browser.</footer>
+  </aside>
+
+  <div class="main" id="main">
+    <section class="panel verdict" aria-live="polite">
+      <div class="vl">
+        <div class="eyebrow" id="vEye"></div>
+        <div class="vh" id="vHead"></div>
+        <div class="vs" id="vSub"></div>
+        <div class="bar" aria-hidden="true"><i class="ia" id="barA"></i><i class="ib" id="barB"></i></div>
+        <div class="barl"><span id="barLA"></span><span id="barLB"></span></div>
+      </div>
+      <dl class="stats">
+        <div class="st"><dt><i style="background:var(--a)"></i>A’s net worth</dt><dd id="sA"></dd><small id="sAf"></small></div>
+        <div class="st"><dt><i style="background:var(--b)"></i>B’s net worth</dt><dd id="sB"></dd><small id="sBf"></small></div>
+        <div class="st"><dt>Renting ahead in</dt><dd id="sWin"></dd><small id="sWinf"></small></div>
+        <div class="st"><dt>Flat price at start</dt><dd id="sP"></dd><small id="sPf"></small></div>
+        <div class="st"><dt>Rent at start</dt><dd id="sR"></dd><small id="sRf"></small></div>
+        <div class="st"><dt>Loan rate at start</dt><dd id="sL"></dd><small id="sLf"></small></div>
+      </dl>
+    </section>
+
+    <section class="panel" aria-labelledby="covT">
+      <div class="ph"><h3 id="covT">Data behind this window</h3><span class="note" id="covN"></span></div>
+      <div class="pb"><div class="cov" id="cov"></div></div>
+    </section>
+
+    <section class="panel" aria-labelledby="pathT">
+      <div class="ph"><h3 id="pathT">Net worth, start to finish</h3><span class="note" id="pathN"></span></div>
+      <div class="pb">
+        <div class="legend" id="legPath"></div>
+        <div class="chartbox"><canvas id="chPath" role="img" aria-label="Net worth of A and B by year for the chosen start month"></canvas></div>
+      </div>
+    </section>
+
+    <div class="row2">
+      <section class="panel" aria-labelledby="distT">
+        <div class="ph"><h3 id="distT">Final lead, all start months</h3><span class="note" id="distN"></span></div>
+        <div class="pb">
+          <div class="legend" id="legDist"></div>
+          <div class="chartbox short"><canvas id="chDist" role="img" aria-label="Histogram of B's final lead over A across all start months"></canvas></div>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="timeT">
+        <div class="ph"><h3 id="timeT">Final lead by start month</h3><span class="note">Click a bar to load that start.</span></div>
+        <div class="pb">
+          <div class="legend" id="legTime"></div>
+          <div class="chartbox short"><canvas id="chTime" role="img" aria-label="B's final lead over A for each start month"></canvas></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel" aria-labelledby="sensT">
+      <div class="ph"><h3 id="sensT">Loan spread sensitivity</h3><span class="note">Same settings, spread moved ±0.5 points</span></div>
+      <div class="pb scroll"><table class="sens" id="sens"></table></div>
+    </section>
+
+    <details class="method">
+      <summary>Methodology</summary>
+      <div class="mg" id="method"></div>
+    </details>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script src="model_core.js"></script>
+<script>
+const DEFAULTS = { price:1e7, dpPct:0.25, loanRate:0.08, tenure:20, appreciation:0.073, stamp:0.07, reg:0.01, buyBrok:0.01, legal:20000, procFee:0.0025, interiors:1e6,
+  maint:2000, propTax:50000, repairs:20000, insurance:1888, costEsc:0.05, rent:20000, rentEsc:0.07, rentBrokMonths:1, depMonths:2, renterFurn:300000,
+  equityRet:0.124, ter:0.0032, regime:'new', slab:0.312, claim80C:false, eqLTCG:0.13, ltcgExempt:125000, propLTCG:0.13, sellBrok:0.01, sec54:false, horizon:10, taxMode:'post' };
+const BT0 = { start:null, real:false, entryMode:'same flat', strict:false, spread:null, reset:'tenure', maxTenureYears:30 };
+const HIST = 'hist';   // a growth rate replaced by history
+const GROUPS = [
+  { name:'Property and loan', open:true, fields:[
+    ['price','Flat price (today’s)','inr',2e6,5e7,1e5],
+    ['dpPct','Down payment','pct',0.1,1,0.01],
+    ['tenure','Loan tenure','yrs',5,30,1],
+    [HIST,'Flat price growth','BIS house price index, big cities'],
+    [HIST,'Home-loan rate','repo rate + spread, reset each quarter'],
+  ]},
+  { name:'Rent and investment', open:true, fields:[
+    ['rent','Rent a month (today’s)','inr',5000,200000,500],
+    [HIST,'Rent increase','CPI housing / actual rents, urban'],
+    [HIST,'Nifty 50 return','UTI Nifty 50 index fund NAV, after fund costs'],
+    ['renterFurn','Renter’s furniture (today’s)','inr',0,2e6,10000],
+    ['depMonths','Deposit, months of rent','mo',0,12,1],
+    ['rentBrokMonths','Brokerage, months of rent','mo',0,3,0.5],
+  ]},
+  { name:'Purchase costs', open:false, fields:[
+    ['stamp','Stamp duty','pct',0,0.1,0.0005],
+    ['reg','Registration','pct',0,0.03,0.0005],
+    ['buyBrok','Purchase brokerage','pct',0,0.03,0.0005],
+    ['legal','Legal and documents (today’s)','inr',0,200000,1000],
+    ['procFee','Loan processing fee','pct',0,0.02,0.0005],
+    ['interiors','Furnishing and interiors (today’s)','inr',0,5e6,10000],
+  ]},
+  { name:'Running costs', open:false, fields:[
+    ['maint','Maintenance a month (today’s)','inr',0,30000,100],
+    ['propTax','Property tax a year (today’s)','inr',0,300000,1000],
+    ['repairs','Repairs a year (today’s)','inr',0,300000,1000],
+    ['insurance','Insurance a year (today’s)','inr',0,50000,100],
+    [HIST,'Cost increase','consumer prices (CPI urban)'],
+  ]},
+  { name:'Tax and exit', open:false, fields:[
+    ['regime','Income-tax regime','select'],
+    ['slab','Tax slab incl. cess','pct',0,0.45,0.001],
+    ['claim80C','Claim 80C on principal (if your ₹1.5 L limit is free)','check'],
+    ['eqLTCG','Equity LTCG incl. cess','pct',0,0.3,0.001],
+    ['ltcgExempt','Tax-free equity gains','inr',0,500000,5000],
+    ['propLTCG','Property LTCG incl. cess','pct',0,0.3,0.001],
+    ['sellBrok','Selling brokerage','pct',0,0.03,0.0005],
+    ['sec54','Section 54: reinvest sale in a home','check'],
+  ]},
+];
+const META = {}; GROUPS.forEach(g => g.fields.forEach(f => { if (f[0] !== HIST) META[f[0]] = f; }));
+const FLAG_WORDS = { real:'published', interpolated:'interpolated', smoothed:'smoothed', approximation:'approximation', proxy:'proxy', fallback:'fallback' };
+const SERIES_WORDS = { house_idx:'Flat prices', fund:'Index fund', fund_reg:'Index fund (regular)', cpi:'Inflation', rent_idx:'Rent', loan_rate:'Loan rate' };
+
+const KEY = 'flat-vs-sip-backtest-v1';
+let p = Object.assign({}, DEFAULTS), bt = Object.assign({}, BT0), market = null;
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+  if (s && typeof s === 'object') { for (const k in DEFAULTS) if (s.p && k in s.p) p[k] = s.p[k]; for (const k in BT0) if (s.bt && k in s.bt) bt[k] = s.bt[k]; } } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ p, bt })); } catch (e) {} };
+
+function inr(x, short) {
+  const s = x < 0 ? '−' : '', a = Math.abs(x);
+  if (a >= 1e7) return s + '₹' + (a / 1e7).toFixed(a >= 1e9 ? 0 : 2) + ' Cr';
+  if (a >= 1e5) return s + '₹' + (a / 1e5).toFixed(short ? 1 : 2) + ' L';
+  return s + '₹' + Math.round(a).toLocaleString('en-IN');
+}
+const pct = (x, d) => (x * 100).toFixed(d == null ? 1 : d).replace(/\.0+$|(\.\d*?)0+$/, '$1') + '%';
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const mlabel = s => MONTHS[+s.slice(5, 7) - 1] + ' ' + s.slice(0, 4);
+function show(id, v) {
+  const t = META[id][2];
+  if (t === 'inr') return inr(v);
+  if (t === 'pct') return pct(v, 2);
+  if (t === 'yrs') return v + (v === 1 ? ' yr' : ' yrs');
+  if (t === 'mo') return v + ' mo';
+  return String(v);
+}
+const raw = (id, v) => META[id][2] === 'pct' ? +(v * 100).toFixed(4) : v;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+
+// ---- assumption groups (same components as the calculator) ----
+const painters = [];
+GROUPS.forEach((g, gi) => {
+  const wrap = document.createElement('div'); wrap.className = 'grp';
+  const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = g.name;
+  btn.setAttribute('aria-expanded', String(g.open)); btn.setAttribute('aria-controls', 'g' + gi);
+  const body = document.createElement('div'); body.className = 'body'; body.id = 'g' + gi; body.hidden = !g.open;
+  btn.addEventListener('click', () => { const o = btn.getAttribute('aria-expanded') !== 'true'; btn.setAttribute('aria-expanded', String(o)); body.hidden = !o; });
+  wrap.appendChild(btn); wrap.appendChild(body);
+  g.fields.forEach(f => {
+    const [id, label, type, min, max, step] = f;
+    if (id === HIST) {
+      const w = document.createElement('div'); w.className = 'f';
+      w.innerHTML = '<div class="r"><span class="lbl" style="font-size:12.5px;color:var(--ink2)">' + esc(label) + '</span><span class="hist">historical</span></div><span class="src">' + esc(type) + '</span>';
+      body.appendChild(w); return;
+    }
+    if (type === 'check') {
+      const l = document.createElement('label'); l.className = 'chk';
+      l.innerHTML = '<input type="checkbox"><span>' + esc(label) + '</span>';
+      const c = l.querySelector('input');
+      c.addEventListener('change', () => { p[id] = c.checked; update(); });
+      painters.push(() => c.checked = !!p[id]);
+      body.appendChild(l); return;
+    }
+    const w = document.createElement('div'); w.className = 'f';
+    if (type === 'select') {
+      w.innerHTML = '<div class="r"><label for="f_regime">' + esc(label) + '</label><select id="f_regime"><option value="new">New (no deductions)</option><option value="old">Old (24b, 80C)</option></select></div>';
+      const s = w.querySelector('select');
+      s.addEventListener('change', () => { p.regime = s.value; update(); });
+      painters.push(() => s.value = p.regime);
+      body.appendChild(w); return;
+    }
+    w.innerHTML = '<div class="r"><label for="f_' + id + '">' + esc(label) + '</label><input class="v" id="f_' + id + '" inputmode="decimal" autocomplete="off"></div>' +
+      '<input type="range" aria-label="' + esc(label) + '" min="' + raw(id, min) + '" max="' + raw(id, max) + '" step="' + raw(id, step) + '">';
+    const box = w.querySelector('.v'), rng = w.querySelector('input[type=range]');
+    painters.push(() => { if (document.activeElement !== box) box.value = show(id, p[id]); rng.value = raw(id, p[id]); });
+    box.addEventListener('focus', () => { box.value = raw(id, p[id]); box.select(); });
+    const commit = () => {
+      const n = parseFloat(String(box.value).replace(/[^0-9.\-]/g, ''));
+      if (isFinite(n)) { p[id] = Math.max(0, type === 'pct' ? n / 100 : n); if (id === 'tenure') p[id] = Math.max(1, Math.round(p[id])); update(); }
+      box.value = show(id, p[id]); rng.value = raw(id, p[id]);
+    };
+    box.addEventListener('blur', commit);
+    box.addEventListener('keydown', e => { if (e.key === 'Enter') { commit(); box.blur(); } });
+    rng.addEventListener('input', () => { const n = +rng.value; p[id] = type === 'pct' ? n / 100 : n; box.value = show(id, p[id]); update(); });
+    body.appendChild(w);
+  });
+  $('groups').appendChild(wrap);
+});
+$('gb').previousElementSibling.addEventListener('click', e => { const b = e.currentTarget, o = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(o)); $('gb').hidden = !o; });
+
+// ---- backtest controls ----
+const hz = $('horizon');
+hz.addEventListener('input', () => { p.horizon = +hz.value; update(); });
+const modeBtns = document.querySelectorAll('[data-mode]'), realBtns = document.querySelectorAll('[data-real]'), emBtns = document.querySelectorAll('[data-em]');
+modeBtns.forEach(b => b.addEventListener('click', () => { p.taxMode = b.dataset.mode; update(); }));
+realBtns.forEach(b => b.addEventListener('click', () => { bt.real = b.dataset.real === '1'; update(); }));
+emBtns.forEach(b => b.addEventListener('click', () => { bt.entryMode = b.dataset.em; update(); }));
+$('start').addEventListener('change', e => { bt.start = e.target.value; update(); });
+$('strict').addEventListener('change', e => { bt.strict = e.target.checked; update(); });
+$('reset_mode').addEventListener('change', e => { bt.reset = e.target.value; update(); });
+const spreadOf = () => bt.spread == null ? market.meta.loan_rate.spread : bt.spread;
+function numBox(box, get, set, fmt) {
+  box.addEventListener('focus', () => { box.value = get(); box.select(); });
+  const commit = () => { const n = parseFloat(String(box.value).replace(/[^0-9.\-]/g, '')); if (isFinite(n)) { set(n); update(); } box.value = fmt(); };
+  box.addEventListener('blur', commit);
+  box.addEventListener('keydown', e => { if (e.key === 'Enter') { commit(); box.blur(); } });
+}
+numBox($('f_spread'), () => +(spreadOf() * 100).toFixed(2), n => bt.spread = Math.min(0.05, Math.max(0, n / 100)), () => pct(spreadOf(), 2));
+$('r_spread').addEventListener('input', e => { bt.spread = +e.target.value / 100; $('f_spread').value = pct(bt.spread, 2); update(); });
+numBox($('f_maxten'), () => bt.maxTenureYears, n => bt.maxTenureYears = Math.min(40, Math.max(p.tenure, Math.round(n))), () => bt.maxTenureYears + ' yrs');
+$('reset').addEventListener('click', () => { p = Object.assign({}, DEFAULTS); bt = Object.assign({}, BT0); update(); });
+
+function paintAll() {
+  hz.value = p.horizon;
+  modeBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === p.taxMode)));
+  realBtns.forEach(b => b.setAttribute('aria-pressed', String((b.dataset.real === '1') === bt.real)));
+  emBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.em === bt.entryMode)));
+  $('strict').checked = bt.strict; $('reset_mode').value = bt.reset;
+  if (document.activeElement !== $('f_spread')) $('f_spread').value = pct(spreadOf(), 2);
+  $('r_spread').value = +(spreadOf() * 100).toFixed(2);
+  if (document.activeElement !== $('f_maxten')) $('f_maxten').value = bt.maxTenureYears + ' yrs';
+  $('emNote').textContent = bt.entryMode === 'same flat'
+    ? 'Your price, rent and costs are today’s; each start uses what the same flat cost then.'
+    : 'Your price and rent are used as they are at every start date.';
+  painters.forEach(f => f());
+}
+
+// ---- charts ----
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let charts = {}, last = null;
+function legend(id, items) { $(id).innerHTML = items.map(([c, t]) => '<span><i style="background:' + c + '"></i>' + esc(t) + '</span>').join(''); }
+function baseOpts(tip) {
+  Chart.defaults.font.family = 'Instrument Sans, system-ui, sans-serif';
+  Chart.defaults.font.size = 12;
+  Chart.defaults.color = css('--muted');
+  return {
+    responsive:true, maintainAspectRatio:false, animation:{duration:250},
+    interaction:{mode:'index', intersect:false},
+    plugins:{ legend:{display:false}, tooltip:{backgroundColor:'#0E1A2B', titleColor:'#fff', bodyColor:'#DCE3EC', borderColor:'#2A374B', borderWidth:1, padding:10, cornerRadius:6, callbacks:tip}},
+    scales:{ x:{grid:{display:false}, border:{color:css('--line2')}, ticks:{maxRotation:0, autoSkipPadding:12}},
+      y:{grid:{color:css('--line')}, border:{display:false}, ticks:{callback: v => inr(v, true)}} }
+  };
+}
+function buildCharts() {
+  if (typeof Chart === 'undefined') {
+    ['chPath', 'chDist', 'chTime'].forEach(id => $(id).parentElement.innerHTML = '<p class="err">The chart library didn’t load. Reload the page to try again. Every other number still works.</p>');
+    return;
+  }
+  Object.values(charts).forEach(c => c.destroy());
+  const A = css('--a'), B = css('--b');
+  const ln = (l, c) => ({ label:l, data:[], borderColor:c, backgroundColor:c + '1A', fill:'origin', borderWidth:2.25, pointRadius:0, pointHoverRadius:4, tension:0.25 });
+  charts.path = new Chart($('chPath'), { type:'line', data:{ labels:[], datasets:[ln('A', A), ln('B', B)] },
+    options: baseOpts({ title: i => 'Year ' + i[0].label, label: c => ' ' + c.dataset.label + ': ' + inr(c.parsed.y) }) });
+  const lead = c => ' ' + (c.parsed.y >= 0 ? 'B ahead by ' : 'A ahead by ') + inr(Math.abs(c.parsed.y));
+  const distOpts = baseOpts({ title: i => i[0].label, label: c => ' ' + c.parsed.y + (c.parsed.y === 1 ? ' start month' : ' start months') });
+  distOpts.scales.y.ticks = { precision:0 };
+  distOpts.scales.x.title = { display:true, text:'B’s final lead, ₹ Cr (negative = A ahead)' };
+  charts.dist = new Chart($('chDist'), { type:'bar', data:{ labels:[], datasets:[{ data:[], backgroundColor:[], borderRadius:3, barPercentage:0.92, categoryPercentage:0.92 }] }, options:distOpts });
+  const timeOpts = baseOpts({ title: i => 'Start ' + i[0].label, label: lead });
+  timeOpts.onClick = (e, els) => { if (els.length && last) { bt.start = last.all.results[els[0].index].start; update(); } };
+  timeOpts.onHover = (e, els) => { e.native.target.style.cursor = els.length ? 'pointer' : 'default'; };
+  charts.time = new Chart($('chTime'), { type:'bar', data:{ labels:[], datasets:[{ data:[], backgroundColor:[], borderRadius:2, barPercentage:1, categoryPercentage:0.9 }] }, options:timeOpts });
+  legend('legPath', [[A, 'A buys the flat'], [B, 'B rents and invests']]);
+  legend('legDist', [[B, 'B ahead'], [A, 'A ahead']]);
+  legend('legTime', [[B, 'B ahead'], [A, 'A ahead'], [css('--ink'), 'chosen start (outlined)']]);
+  if (last) fillCharts(last);
+}
+function fillCharts(s) {
+  if (!charts.path) return;
+  const A = css('--a'), B = css('--b'), post = p.taxMode === 'post', r = s.one;
+  const k = i => bt.real ? r.deflator[i] : 1;
+  charts.path.data.labels = r.yearly.map(y => +y.year.toFixed(1));
+  charts.path.data.datasets[0].data = r.yearly.map((y, i) => (post ? y.aNet : y.aPre) / k(i));
+  charts.path.data.datasets[1].data = r.yearly.map((y, i) => (post ? y.bNet : y.bPre) / k(i));
+  charts.path.update();
+
+  const gaps = s.all.results.map(x => (bt.real ? x.gapReal : x.gap) / 1e7);
+  const lo = Math.floor(Math.min(0, ...gaps) * 4) / 4, hi = Math.ceil(Math.max(0, ...gaps) * 4) / 4;
+  const w = Math.max(0.05, (hi - lo) / 14), nb = Math.max(1, Math.ceil((hi - lo) / w));
+  const counts = new Array(nb).fill(0);
+  gaps.forEach(g => counts[Math.min(nb - 1, Math.floor((g - lo) / w))]++);
+  charts.dist.data.labels = counts.map((_, i) => (lo + i * w).toFixed(2) + ' to ' + (lo + (i + 1) * w).toFixed(2));
+  charts.dist.data.datasets[0].data = counts;
+  charts.dist.data.datasets[0].backgroundColor = counts.map((_, i) => lo + (i + 0.5) * w >= 0 ? B : A);
+  charts.dist.options.scales.x.ticks.callback = function (v, i) { return (lo + i * w).toFixed(1); };
+  charts.dist.update();
+
+  charts.time.data.labels = s.all.results.map(x => mlabel(x.start));
+  charts.time.data.datasets[0].data = s.all.results.map(x => bt.real ? x.gapReal : x.gap);
+  charts.time.data.datasets[0].backgroundColor = s.all.results.map(x => (bt.real ? x.gapReal : x.gap) >= 0 ? B : A);
+  charts.time.data.datasets[0].borderColor = s.all.results.map(x => x.start === r.start ? css('--ink') : 'transparent');
+  charts.time.data.datasets[0].borderWidth = s.all.results.map(x => x.start === r.start ? 2 : 0);
+  charts.time.update();
+}
+
+// ---- render ----
+let raf = 0;
+function update() { save(); paintAll(); cancelAnimationFrame(raf); raf = requestAnimationFrame(render); }
+
+function options(extra) {
+  return Object.assign({ entryMode:bt.entryMode, strict:bt.strict, spread:bt.spread, reset:bt.reset, maxTenureYears:bt.maxTenureYears }, extra);
+}
+
+function render() {
+  const H = p.horizon, post = p.taxMode === 'post';
+  $('horizonOut').textContent = H + (H === 1 ? ' year' : ' years');
+  const all = backtestAll(p, market, H, options());
+  const sel = $('start');
+  sel.innerHTML = all.results.map(x => '<option value="' + x.start + '">' + mlabel(x.start) + '</option>').join('');
+  if (!all.n) { showEmpty(H); return; }
+  showFull();
+  if (!all.results.some(x => x.start === bt.start)) bt.start = all.results[all.results.length - 1].start;
+  sel.value = bt.start;
+  const one = all.results.find(x => x.start === bt.start);
+  last = { all, one };
+  const kEnd = bt.real ? one.deflator[one.deflator.length - 1] : 1;
+  const aNet = one.aNet / kEnd, bNet = one.bNet / kEnd, gap = bNet - aNet;
+
+  // verdict
+  const lead = Math.abs(gap), even = lead < 1e5, bWins = gap >= 0;
+  $('vEye').textContent = 'Start ' + mlabel(one.start) + ', ' + H + (H === 1 ? ' year' : ' years') + ' to ' + mlabel(one.end) + ' · ' +
+    (post ? 'after sale and tax' : 'on paper') + ' · ' + (bt.real ? 'in ' + mlabel(one.start) + ' rupees' : 'nominal rupees');
+  const vh = $('vHead');
+  vh.className = 'vh ' + (even ? '' : bWins ? 'b' : 'a');
+  vh.textContent = even ? 'Roughly level' : (bWins ? 'Renting led by ' : 'Buying led by ') + inr(lead);
+  $('vSub').textContent = (even ? 'Both paths ended within ₹1 L of each other.' : (bWins ? 'Renting and investing' : 'Buying the flat') + ' ended ' +
+    (Math.max(aNet, bNet) / Math.max(1, Math.min(aNet, bNet))).toFixed(2) + '× richer on identical cash outflows.') +
+    ' Across all ' + all.n + ' start months, renting led in ' + all.bWins + '.';
+  const tot = Math.max(1, Math.max(0, aNet) + Math.max(0, bNet));
+  $('barA').style.flexBasis = (100 * Math.max(0, aNet) / tot) + '%';
+  $('barB').style.flexBasis = (100 * Math.max(0, bNet) / tot) + '%';
+  $('barLA').textContent = 'A ' + Math.round(100 * Math.max(0, aNet) / tot) + '%';
+  $('barLB').textContent = 'B ' + Math.round(100 * Math.max(0, bNet) / tot) + '%';
+  const e = one.yearly[one.yearly.length - 1];
+  $('sA').textContent = inr(aNet); $('sAf').textContent = 'Flat worth ' + inr(e.houseV / kEnd);
+  $('sB').textContent = inr(bNet); $('sBf').textContent = 'Fund worth ' + inr(e.fundB / kEnd);
+  $('sWin').textContent = all.bWins + ' of ' + all.n;
+  $('sWinf').textContent = 'start months; rests on ' + all.independent + ' independent ' + H + '-year window' + (all.independent === 1 ? '' : 's');
+  $('sP').textContent = inr(one.inputs.price); $('sPf').textContent = bt.entryMode === 'same flat' ? 'today ' + inr(p.price) + ', scaled by the price index' : 'as entered';
+  $('sR').textContent = inr(one.inputs.rent); $('sRf').textContent = bt.entryMode === 'same flat' ? 'today ' + inr(p.rent) + ', scaled by the rent index' : 'as entered';
+  const lr = marketValue(market, 'loan_rate', monthNum(one.start) + 1) + spreadOf() - market.meta.loan_rate.spread;   // first month's rate, as backtest() uses
+  $('sL').textContent = pct(lr, 2);
+  $('sLf').textContent = 'loan ' + (one.loanEndMonth > Math.round(p.tenure * 12) ? 'ran ' + Math.round(one.loanEndMonth - p.tenure * 12) + ' months longer after rate rises'
+    : one.loanEndMonth < Math.round(p.tenure * 12) ? 'ended ' + Math.round(p.tenure * 12 - one.loanEndMonth) + ' months early after rate cuts' : 'kept its tenure');
+
+  // coverage banner
+  const items = Object.entries(one.coverage).map(([name, c]) => {
+    const total = Object.values(c).reduce((a, b) => a + b, 0);
+    const chips = Object.entries(c).map(([f, n]) => '<span class="chip2' + (['proxy', 'fallback', 'approximation'].includes(f) ? ' bad' : '') + '">' + n + ' ' + FLAG_WORDS[f] + '</span>').join('');
+    return '<span><b>' + SERIES_WORDS[name] + '</b><span class="chips">' + chips + '</span></span>';
+  });
+  $('cov').innerHTML = items.join('');
+  const weak = Object.values(one.coverage).some(c => c.proxy || c.fallback || c.approximation);
+  $('covN').innerHTML = weak ? '<span class="warn" style="color:var(--a);font-weight:600">Some months are stand-ins, not published data.</span> Turn on Strict to exclude them.' : 'Every month here is published or interpolated data.';
+
+  $('pathN').textContent = (bt.real ? 'In ' + mlabel(one.start) + ' rupees' : 'Nominal rupees') + ', valued at each year end';
+  $('distN').textContent = all.n + ' start months, ' + mlabel(all.results[0].start) + ' to ' + mlabel(all.results[all.n - 1].start);
+  fillCharts(last);
+
+  // sensitivity
+  const sp = spreadOf(), rows = [sp - 0.005, sp, sp + 0.005].filter(x => x >= 0).map(x => {
+    const r = Math.abs(x - sp) < 1e-9 ? all : backtestAll(p, market, H, options({ spread:x }));
+    const o = r.results.find(y => y.start === one.start);
+    return { x, r, o, cur: Math.abs(x - sp) < 1e-9 };
+  });
+  let t = '<thead><tr><th scope="col">Spread over repo</th>' + rows.map(z => '<th scope="col">' + pct(z.x, 2) + (z.cur ? ' (yours)' : '') + '</th>').join('') + '</tr></thead><tbody>';
+  t += '<tr><td>Renting ahead</td>' + rows.map(z => '<td class="' + (z.cur ? 'cur' : '') + '">' + z.r.bWins + ' of ' + z.r.n + '</td>').join('') + '</tr>';
+  t += '<tr><td>Lead at ' + mlabel(one.start) + '</td>' + rows.map(z => { const g = z.o ? (bt.real ? z.o.gapReal : z.o.gap) : null;
+    return '<td class="' + (z.cur ? 'cur' : '') + '">' + (g == null ? '—' : (g >= 0 ? 'B +' : 'A +') + inr(Math.abs(g))) + '</td>'; }).join('') + '</tr>';
+  $('sens').innerHTML = t + '</tbody>';
+}
+
+function showEmpty(H) {
+  $('main').querySelectorAll('section,details').forEach((el, i) => el.hidden = i > 0);
+  const why = bt.strict ? ' with Strict on. Before Oct 2019 the loan rate is an approximation (loans weren’t repo-linked), so strict windows must start in Oct 2019 or later and end by the latest data.' : '.';
+  $('vEye').textContent = H + '-year windows';
+  $('vHead').className = 'vh'; $('vHead').textContent = 'No complete window';
+  $('vSub').textContent = 'The data has no ' + H + '-year window' + why + ' Try a shorter horizon.';
+  ['sA','sB','sWin','sP','sR','sL'].forEach(id => $(id).textContent = '—'); ['sAf','sBf','sWinf','sPf','sRf','sLf'].forEach(id => $(id).textContent = '');
+  $('barA').style.flexBasis = '0%'; $('barB').style.flexBasis = '0%'; $('barLA').textContent = ''; $('barLB').textContent = '';
+}
+function showFull() { $('main').querySelectorAll('section,details').forEach(el => el.hidden = false); }
+
+function methodology() {
+  const m = market.meta, s = m.series;
+  const src = ['house_idx', 'fund', 'rent_idx', 'cpi', 'repo', 'loan_rate'].map(k =>
+    '<li><b>' + esc(SERIES_WORDS[k] || 'Repo rate') + '</b>: ' + esc(s[k].source) + ', ' + mlabel(s[k].first) + ' to ' + mlabel(s[k].last) + '.</li>').join('');
+  $('method').innerHTML =
+    '<div><h4>What is replayed</h4><p>Each month uses what actually happened: flat-price growth, index-fund returns, rent growth, consumer-price inflation (for running costs) and the home-loan rate. Rent and running costs step once a year, like a lease renewal. Data built ' +
+      esc(m.generated_at.slice(0, 10)) + ' (pipeline ' + esc(m.pipeline_version) + ', commit ' + esc((m.git_commit || '').slice(0, 7)) + ').</p><ul>' + src + '</ul></div>' +
+    '<div><h4>Same flat or same deal</h4><p><b>Same flat</b> (default) asks: what if I had bought this flat back then? Your price, rent and rupee costs are today’s, so each start date uses what they cost then, scaled by the flat-price, rent and inflation indices. <b>Same deal</b> uses your price and rent as they are at every start date, which is the simpler question your spreadsheet asks.</p></div>' +
+    '<div><h4>Loan rate</h4><p>Home loans have been linked to the repo rate since October 2019. The rate is the repo rate at the end of the previous quarter plus your spread (default ' + pct(m.loan_rate.spread, 2) + ', the calculator’s 8% minus today’s repo), reset each quarter. When it changes, the bank keeps your EMI and moves the end date, up to the longest tenure you allow; if the EMI would no longer cover the interest, it rises. Before October 2019 this is an approximation.</p></div>' +
+    '<div><h4>Win rate and independent windows</h4><p>Neighbouring start months share almost all their history, so 85 ten-year windows are not 85 separate tests. The independent count is how many windows fit end to end without overlapping. That is how much separate evidence the win rate rests on.</p></div>' +
+    '<div><h4>Known limitations</h4><ul><li>Flat prices are a big-city average from quarterly data; a single flat moves more, and selling takes time.</li><li>Rent growth is the CPI housing index; it reflects average rents, not your locality. 2017’s pay-commission HRA jump is removed.</li><li>Before 2011, inflation falls back to the BIS deflator and rent follows inflation.</li><li>Only about 17 years of flat prices exist, mostly one property cycle.</li><li>Everything the calculator does not model is not modelled here either: HRA exemption, moving costs, surcharge.</li></ul></div>';
+}
+
+function failLoad(e) {
+  $('main').innerHTML = '<section class="panel"><div class="msg"><h3 style="margin:0 0 6px;font-size:15px">Couldn’t load the market data</h3>' +
+    '<p>This page reads <code>data/market.json</code>. Browsers block that when the page is opened as a file, so serve the <code>web</code> folder over a local web server, for example <code>python -m http.server 8000 --directory web</code>, then open <code>http://localhost:8000/backtest.html</code>.</p>' +
+    '<p style="color:var(--muted)">' + esc(String(e)) + '</p></div></section>';
+}
+
+fetch('data/market.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(d => {
+  market = d;
+  methodology();
+  paintAll();
+  buildCharts();
+  render();
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  const retheme = () => { buildCharts(); render(); };
+  if (mq.addEventListener) mq.addEventListener('change', retheme);
+  new MutationObserver(retheme).observe(document.documentElement, { attributes:true, attributeFilter:['data-theme'] });
+}).catch(failLoad);
+</script>
+</body>
+</html>
