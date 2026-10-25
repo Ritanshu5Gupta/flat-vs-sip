@@ -86,7 +86,7 @@ def fetch(source, url, ext, parse, today=None, legacy_tls=False):
         'sha256': hashlib.sha256(body).hexdigest(),
     }
     RAW.mkdir(parents=True, exist_ok=True)
-    (RAW / 'manifest.json').write_text(json.dumps(dict(sorted(m.items())), indent=1) + '\n')
+    (RAW / 'manifest.json').write_text(json.dumps(dict(sorted(m.items())), indent=1) + '\n', newline='\n')
     print(f"  {source}: {'cached' if cached else 'downloaded'} {m[source]['rows']} rows, "
           f"{m[source]['first']} to {m[source]['last']}")
     return s
