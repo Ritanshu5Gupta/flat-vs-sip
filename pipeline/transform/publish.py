@@ -40,7 +40,8 @@ STATS_FLAGS = {'real', 'smoothed'}   # interpolated, proxy, fallback and approxi
 def git_info():
     run = lambda *a: subprocess.run(['git', *a], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     # dirty = uncommitted changes to anything except the pipeline's own outputs
-    return run('rev-parse', 'HEAD') or None, bool(run('status', '--porcelain', '--', '.', ':!data', ':!web/data/market.json', ':!pipeline/raw'))
+    return run('rev-parse', 'HEAD') or None, bool(run('status', '--porcelain', '--', '.', ':!data', ':!web/data/market.json', ':!pipeline/raw',
+                                                   ':!docs/monte_carlo_design.md', ':!docs/mc_design_numbers.json'))
 
 
 def runs(flags):
