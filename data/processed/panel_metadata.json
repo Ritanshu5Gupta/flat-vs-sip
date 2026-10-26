@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-10-26T02:29:30+05:30",
+ "generated_at": "2026-10-26T13:56:13+05:30",
  "panel_end": "2026-09-30",
  "columns": {
   "fund": "UTI Nifty 50 Index Fund NAV (growth): regular plan (100822) to 2 Jan 2013, then direct plan (120716) chain-linked. SPLICED: regular before 2013, direct after.",
@@ -35,6 +35,7 @@
  },
  "loan_rate": {
   "spread": 0.025,
+  "latest_repo": 0.055,
   "spread_basis": "calculator loan rate 0.08 minus latest repo 0.055 on 2026-10-19",
   "approximation_before": "2019-10"
  },
