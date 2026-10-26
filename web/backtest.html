@@ -243,7 +243,7 @@ table.sens{width:100%;border-collapse:collapse;font-size:13px}
         <div class="f"><div class="r"><span id="emL">Entry</span>
           <div class="seg" role="group" aria-labelledby="emL"><button type="button" data-em="same flat">Same flat</button><button type="button" data-em="same deal">Same deal</button></div></div>
           <span class="src" id="emNote"></span></div>
-        <label class="chk"><input type="checkbox" id="strict"><span>Strict: only windows with no proxy, fallback or approximated data</span></label>
+        <label class="chk"><input type="checkbox" id="strict"><span>Strict: only windows with no proxy or fallback data (stand-ins for missing series)</span></label>
         <div class="f"><div class="r"><label for="f_spread">Loan spread over repo</label><input class="v" id="f_spread" inputmode="decimal" autocomplete="off"></div>
           <input type="range" aria-label="Loan spread over repo" id="r_spread" min="0" max="5" step="0.05"></div>
         <div class="f"><div class="r"><label for="reset_mode">When the rate resets</label><select id="reset_mode" class="wide"><option value="tenure">Extend tenure</option><option value="emi">Change EMI</option></select></div></div>
@@ -604,12 +604,15 @@ function render() {
   // coverage banner
   const items = Object.entries(one.coverage).map(([name, c]) => {
     const total = Object.values(c).reduce((a, b) => a + b, 0);
-    const chips = Object.entries(c).map(([f, n]) => '<span class="chip2' + (['proxy', 'fallback', 'approximation'].includes(f) ? ' bad' : '') + '">' + n + ' ' + FLAG_WORDS[f] + '</span>').join('');
+    const chips = Object.entries(c).map(([f, n]) => '<span class="chip2' + (['proxy', 'fallback'].includes(f) ? ' bad' : '') + '">' + n + ' ' + FLAG_WORDS[f] + '</span>').join('');
     return '<span><b>' + SERIES_WORDS[name] + '</b><span class="chips">' + chips + '</span></span>';
   });
   $('cov').innerHTML = items.join('');
-  const weak = Object.values(one.coverage).some(c => c.proxy || c.fallback || c.approximation);
-  $('covN').innerHTML = weak ? '<span class="warn" style="color:var(--a);font-weight:600">Some months are stand-ins, not published data.</span> Turn on Strict to exclude them.' : 'Every month here is published or interpolated data.';
+  const weak = Object.values(one.coverage).some(c => c.proxy || c.fallback);
+  const approx = (one.coverage.loan_rate || {}).approximation;
+  $('covN').innerHTML = (weak ? '<span class="warn" style="color:var(--a);font-weight:600">Some months are stand-ins for missing data.</span> Turn on Strict to exclude them. '
+      : 'No stand-ins for missing data. ') +
+    (approx ? approx + ' months of loan rate are approximated: home loans weren’t repo-linked before Oct 2019, so the repo rule is applied anyway.' : '');
 
   $('pathN').textContent = (bt.real ? 'In ' + mlabel(one.start) + ' rupees' : 'Nominal rupees') + ', valued at each year end';
   $('distN').textContent = all.n + ' start months, ' + mlabel(all.results[0].start) + ' to ' + mlabel(all.results[all.n - 1].start);
@@ -630,7 +633,7 @@ function render() {
 
 function showEmpty(H) {
   $('main').querySelectorAll('section,details').forEach((el, i) => el.hidden = i > 0);
-  const why = bt.strict ? ' with Strict on. Before Oct 2019 the loan rate is an approximation (loans weren’t repo-linked), so strict windows must start in Oct 2019 or later and end by the latest data.' : '.';
+  const why = bt.strict ? ' with Strict on: rent and inflation are stand-ins before 2011, so strict windows start in Jan 2011 or later and end by the latest flat-price data.' : '.';
   $('vEye').textContent = H + '-year windows';
   $('vHead').className = 'vh'; $('vHead').textContent = 'No complete window';
   $('vSub').textContent = 'The data has no ' + H + '-year window' + why + ' Try a shorter horizon.';

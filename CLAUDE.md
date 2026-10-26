@@ -52,7 +52,7 @@ Compares two people with identical cash: A buys a flat with a home loan; B rents
 - market.json stats: house prices on published quarterly changes (×4 mean, ×2 vol), other series on monthly changes; correlations on quarterly changes of quarterly averages over the common window (2011Q2+).
 - `pipeline/sim.py` now handles a zero loan rate as `model_core.js` does (found by the parity test).
 - Backtest (Phase 5): loan rate in month m of a window = market loan_rate(start + m) − default spread + chosen spread; the first month's rate sets the opening EMI. A reset keeps the EMI and moves the end date (cap default 30 years from start) or, by setting, recomputes the EMI; EMI is forced up if it stops covering interest. Rent and running costs step yearly on the rent/CPI index, as the calculator steps on its fixed rates. Real = start-month rupees via chained CPI.
-- Strict mode excludes proxy, fallback and approximation months; 'smoothed' (2017 rent) is allowed. With historical loan rates nothing before Oct 2019 qualifies, so strict leaves no 10- or 15-year window (the page says so).
+- Strict mode (owner's ruling, Phase 6a review) excludes only proxy and fallback months. 'approximation' (pre-Oct 2019 loan rates: a modelling rule, not missing data) and 'smoothed' (2017 rent) are allowed; the page notes when a window contains approximated loan rates.
 - Win rates always show the independent-window count: greedy non-overlapping windows from the first valid start. Today: 1 at 10 and 15 years, 3 at 5 years.
 - The prototype reproduction (25/25 at 15y, 61/85 at 10y) uses same deal, fixed 7% rent, 8% loan, 5% costs and the regular-plan fund (`tests/backtest.test.js`).
 - Phase 6a design doc: property volatility gets Geltner-style de-smoothing of the appraisal/average-based index, plus a separate, labelled single-property-risk setting.
@@ -60,6 +60,11 @@ Compares two people with identical cash: A buys a flat with a home loan; B rents
 ## Open questions (owner to decide later; calculator stays frozen meanwhile)
 - Calculator default rent growth is 7% a year; measured rent growth Jan 2011–Sep 2026 is 4.88% a year (HRA excess removed; 5.02% raw).
 - Calculator default flat-price growth is 7.3% a year; BIS house prices grew ~9.1% a year (annualised mean of quarterly log changes, 2009–2026).
+
+## Deferred to Phase 7 (logged at the Phase 5 review)
+- Shared stylesheet for both pages: approved for Phase 7, with a before/after screenshot comparison of the calculator.
+- Type-hierarchy finding from the design checker (heading vs body sizes too close): owner decides in Phase 7, for both pages together.
+- Automated browser smoke tests (load, no console errors, key controls, 390 px).
 
 ## Data sources (tested)
 | Series | Source | Notes |

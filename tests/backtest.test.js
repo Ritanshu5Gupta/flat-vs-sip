@@ -35,11 +35,11 @@ test('same flat scales price, rent and costs to the start date', () => {
   assert.strictEqual(r.inputs.stamp, BASE.stamp);   // percentages are not scaled
 });
 
-test('strict mode drops windows with proxy, fallback or approximation months', () => {
-  assert.strictEqual(backtest(BASE, market, '2010-06', 5, { strict: true, loan: 'fixed' }), null);    // rent proxy, cpi fallback before 2011
-  assert.ok(backtest(BASE, market, '2011-01', 5, { strict: true, loan: 'fixed' }));
-  assert.strictEqual(backtestAll(BASE, market, 10, { strict: true }).n, 0);                          // loan rate is an approximation before Oct 2019
-  assert.ok(backtestAll(BASE, market, 5, { strict: true }).n > 0);
+test('strict mode drops proxy and fallback months only; approximated loan rates are allowed', () => {
+  assert.strictEqual(backtest(BASE, market, '2010-12', 5, { strict: true }), null);   // rent proxy, cpi fallback before 2011
+  const r = backtest(BASE, market, '2011-01', 10, { strict: true });                   // loan rate approximated until Sep 2019
+  assert.ok(r && r.coverage.loan_rate.approximation > 0);
+  assert.strictEqual(backtestAll(BASE, market, 10, { strict: true }).results[0].start, '2011-01');
 });
 
 test('real values are deflated by chained CPI to start-month rupees', () => {

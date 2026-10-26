@@ -161,14 +161,14 @@ function breakEvenAppreciation(p) {
 
 const BACKTEST_DEFAULTS = {
   entryMode: 'same flat',   // or 'same deal': user's price and rent used as-is at the start date
-  strict: false,            // only windows where every series used is free of proxy/fallback/approximation
+  strict: false,            // only windows where no series used has proxy or fallback months
   spread: null,             // loan rate = repo-based EBLR + spread; null = market.json's default
   reset: 'tenure', maxTenureYears: 30,
   rent: 'historical', loan: 'historical', costs: 'historical',   // or 'fixed': use the calculator's rate
   fund: 'fund',             // or 'fund_reg' (regular plan throughout)
 };
 const SCALED_COSTS = ['maint', 'propTax', 'repairs', 'insurance', 'legal', 'interiors', 'renterFurn'];
-const NOT_STRICT = ['proxy', 'fallback', 'approximation'];
+const NOT_STRICT = ['proxy', 'fallback'];   // approximation (pre-2019 loan rates) is a modelling rule, so allowed
 
 const monthNum = s => +s.slice(0, 4) * 12 + (+s.slice(5, 7) - 1);
 const monthStr = n => Math.floor(n / 12) + '-' + String(n % 12 + 1).padStart(2, '0');
