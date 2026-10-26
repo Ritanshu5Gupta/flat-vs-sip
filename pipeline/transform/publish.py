@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 
 from pipeline import __version__
+from pipeline.mc import estimate as mc_estimate
 
 ROOT = Path(__file__).resolve().parents[2]
 MARKET = ROOT / 'web' / 'data' / 'market.json'
@@ -100,13 +101,15 @@ def market_json(p, flags, meta, commit, dirty):
         series[c] = {'start': f'{s.index[0]:%Y-%m}', 'values': [float(f'{v:.7g}') for v in s.values]}
         smeta[c] = {'description': meta['columns'][c], 'source': SERIES[c][0], 'units': SERIES[c][1], 'frequency': 'monthly',
                     'first': f'{s.index[0]:%Y-%m}', 'last': f'{s.index[-1]:%Y-%m}', 'flags': runs(flags[c])}
-    return {
+    doc = {
         'meta': {'generated_at': dt.datetime.now().astimezone().isoformat(timespec='seconds'), 'pipeline_version': __version__,
                  'git_commit': commit, 'git_dirty': dirty, 'panel_end': meta['panel_end'][:7],
                  'flag_meaning': meta['flags']['meaning'], 'loan_rate': meta['loan_rate'], 'series': smeta},
         'series': series,
         'stats': stats(p, flags),
     }
+    doc['mc'] = mc_estimate.build(doc)   # pools from the same rounded values the pages read
+    return doc
 
 
 def write(p, flags, meta, commit, dirty):

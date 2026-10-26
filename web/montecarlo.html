@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flat vs SIP — Monte Carlo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --canvas:#EEF0F3; --surface:#FFFFFF; --sunk:#F5F6F8; --ink:#0E1A2B; --ink2:#3B4759; --muted:#6A7586; --line:#DFE3E9; --line2:#C9D0DA;
+  --a:#A8702F; --b:#1F4FA3; --pos:#1F4FA3; --neg:#A8702F; --on:#FFFFFF; --head:#0E1A2B; --headink:#E7ECF3; --headmuted:#93A0B4;
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --sans:"Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --canvas:#0A101B; --surface:#111927; --sunk:#162031; --ink:#E6EBF2; --ink2:#C2CAD6; --muted:#8B97A9; --line:#222D3E; --line2:#2E3A4D;
+    --a:#D49A57; --b:#79A0EE; --pos:#79A0EE; --neg:#D49A57; --on:#0A101B; --head:#060B13; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --canvas:#0A101B; --surface:#111927; --sunk:#162031; --ink:#E6EBF2; --ink2:#C2CAD6; --muted:#8B97A9; --line:#222D3E; --line2:#2E3A4D;
+  --a:#D49A57; --b:#79A0EE; --pos:#79A0EE; --neg:#D49A57; --on:#0A101B; --head:#060B13; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--canvas);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums lining-nums;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:20;background:var(--head)}
+:focus-visible{outline:2px solid var(--b);outline-offset:2px}
+button{font:inherit}
+
+/* header */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:10;background:var(--head);color:var(--headink);border-bottom:1px solid #1C2738}
+.top .in{display:flex;align-items:center;gap:22px;padding:0 24px;height:56px}
+.logo{display:flex;align-items:center;gap:11px;margin-right:auto;min-width:0}
+.glyph{width:22px;height:22px;display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.glyph i{display:block;border-radius:2px} .glyph i:first-child{background:#D49A57} .glyph i:last-child{background:#79A0EE}
+.logo b{font-size:15px;font-weight:600;letter-spacing:-0.01em;white-space:nowrap}
+.logo span{color:var(--headmuted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctl{display:flex;align-items:center;gap:10px;color:var(--headmuted);font-size:12.5px;white-space:nowrap}
+.ctl input[type=range]{width:150px;accent-color:#79A0EE}
+.ctl output{color:#fff;font-weight:600;font-size:13.5px;min-width:52px}
+.toggle{display:inline-flex;border:1px solid #2A374B;border-radius:7px;padding:2px}
+.toggle button{border:0;background:transparent;color:var(--headmuted);font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:5px;cursor:pointer}
+.toggle button[aria-pressed=true]{background:#E7ECF3;color:#0E1A2B}
+.ghost{border:1px solid #2A374B;background:transparent;color:var(--headink);font-size:12.5px;font-weight:600;padding:6px 11px;border-radius:7px;cursor:pointer}
+.ghost:hover{border-color:#4A5A72}
+
+/* layout */
+.app{display:grid;grid-template-columns:316px minmax(0,1fr);align-items:start}
+.rail{position:sticky;top:calc(56px + env(safe-area-inset-top,0px));height:calc(100vh - 56px - env(safe-area-inset-top,0px));overflow:auto;background:var(--surface);border-right:1px solid var(--line)}
+.rail header{padding:18px 20px 12px;border-bottom:1px solid var(--line)}
+.rail h2{font-size:13px;font-weight:600;margin:0;color:var(--ink)}
+.rail header p{margin:3px 0 12px;color:var(--muted);font-size:12.5px}
+.scen{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.scen button{border:1px solid var(--line);background:var(--sunk);color:var(--ink2);font-size:12px;font-weight:600;padding:6px 8px;border-radius:6px;cursor:pointer;text-align:left}
+.scen button:hover{border-color:var(--line2);color:var(--ink)}
+.scen button[aria-pressed=true]{border-color:var(--ink);color:var(--ink);background:var(--surface)}
+.grp{border-bottom:1px solid var(--line)}
+.grp > button{width:100%;display:flex;justify-content:space-between;align-items:center;background:none;border:0;padding:13px 20px;cursor:pointer;color:var(--ink);font-size:13px;font-weight:600;text-align:left}
+.grp > button::after{content:"";width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg);margin-top:-4px;transition:transform .15s}
+.grp > button[aria-expanded=false]::after{transform:rotate(-45deg);margin-top:0}
+.grp .body{padding:0 20px 10px}
+.grp .body[hidden]{display:none}
+.f{padding:7px 0 9px}
+.f .r{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.f label{font-size:12.5px;color:var(--ink2)}
+.v{width:6.8em;text-align:right;font:inherit;font-size:13px;font-weight:600;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:5px;padding:4px 7px}
+.v:hover{border-color:var(--line2)}
+.v:focus{outline:none;border-color:var(--b);background:var(--surface)}
+.f input[type=range]{width:100%;margin:8px 0 0;height:14px;accent-color:var(--b)}
+.f select{font:inherit;font-size:12.5px;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:5px;padding:4px 6px;max-width:60%}
+.chk{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;color:var(--ink2);padding:7px 0 9px;cursor:pointer}
+.chk input{margin-top:2px;accent-color:var(--b)}
+.rail footer{padding:14px 20px 22px;color:var(--muted);font-size:12px}
+
+.main{padding:22px 24px 48px;display:grid;gap:18px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;min-width:0}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ph h3{margin:0;font-size:13.5px;font-weight:600}
+.ph .note{color:var(--muted);font-size:12.5px}
+.pb{padding:16px 18px}
+
+/* verdict */
+.verdict{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr)}
+.vl{padding:22px 22px 20px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
+.eyebrow{font-size:12.5px;color:var(--muted)}
+.vh{font-family:var(--serif);font-weight:600;font-size:clamp(30px,3.2vw,40px);line-height:1.05;letter-spacing:-0.01em}
+.vh.b{color:var(--b)} .vh.a{color:var(--a)}
+.vs{font-size:13px;color:var(--ink2);max-width:40ch}
+.bar{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px;margin-top:auto}
+.bar i{display:block;transition:flex-basis .35s ease}
+.bar .ia{background:var(--a)} .bar .ib{background:var(--b)}
+.barl{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:-6px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.st{padding:16px 18px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);min-width:0}
+.st:nth-child(3n){border-right:0}
+.st:nth-child(n+4){border-bottom:0}
+.st dt{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.st dt i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.st dd{margin:6px 0 0;font-family:var(--serif);font-weight:600;font-size:24px;letter-spacing:-0.01em;line-height:1.1;white-space:nowrap}
+.st small{display:block;color:var(--muted);font-size:12px;margin-top:4px;font-family:var(--sans)}
+
+/* chart panel */
+.tabs{display:inline-flex;gap:2px;background:var(--sunk);border:1px solid var(--line);border-radius:7px;padding:2px}
+.tabs button{border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:600;padding:5px 11px;border-radius:5px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.chartbox{position:relative;height:320px}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--ink2);margin-bottom:10px;flex-wrap:wrap}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:14px;height:3px;border-radius:2px;display:inline-block}
+.err{color:var(--muted)}
+
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+
+/* attribution */
+table.att{width:100%;border-collapse:collapse;font-size:13px}
+.att th{text-align:left;font-weight:600;font-size:12px;color:var(--muted);padding:0 0 8px;border-bottom:1px solid var(--line)}
+.att th:not(:first-child),.att td:not(:first-child){text-align:right}
+.att td{padding:8px 0;border-bottom:1px solid var(--line)}
+.att td.l{color:var(--ink2)}
+.att tr.sub td{font-weight:600;border-bottom:1px solid var(--line2)}
+.att tr.tot td{font-family:var(--serif);font-weight:600;font-size:16px;border-bottom:0;padding-top:11px}
+.att .ng{color:var(--muted)}
+.att .hd td{padding-top:14px;font-size:12px;font-weight:600;color:var(--muted);border-bottom:0}
+.att .hd:first-child td{padding-top:0}
+.att .chip{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
+
+/* heatmap */
+.scroll{overflow-x:auto}
+table.heat{border-collapse:separate;border-spacing:2px;width:100%;min-width:420px;font-size:12.5px}
+.heat th{font-weight:600;color:var(--muted);font-size:11.5px;padding:4px 2px}
+.heat th.c{text-align:left;font-weight:500}
+.heat td{padding:0}
+.heat td button{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;padding:9px 2px;border-radius:4px;font-weight:600;cursor:pointer}
+.heat td button:hover{box-shadow:inset 0 0 0 2px var(--ink)}
+.heat td button:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.heat td.cur button{box-shadow:inset 0 0 0 2px var(--ink)}
+.scale{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);margin-top:10px}
+.scale .g{flex:1;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--a),var(--surface) 50%,var(--b))}
+
+/* ledger */
+.tw{max-height:420px;overflow:auto}
+table.led{width:100%;border-collapse:collapse;font-size:13px;min-width:760px}
+.led th{position:sticky;top:0;background:var(--sunk);text-align:right;font-size:12px;font-weight:600;color:var(--muted);padding:9px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+.led th:first-child,.led td:first-child{text-align:left}
+.led td{text-align:right;padding:8px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+.led tr:last-child td{border-bottom:0}
+.led tr:hover td{background:var(--sunk)}
+.led td.pb2{color:var(--b);font-weight:600} .led td.pa{color:var(--a);font-weight:600}
+.led tr.end td{font-weight:600;background:color-mix(in srgb,var(--b) 6%,transparent)}
+
+details.method{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+details.method summary{cursor:pointer;padding:14px 18px;font-weight:600;font-size:13.5px;list-style:none;display:flex;justify-content:space-between}
+details.method summary::-webkit-details-marker{display:none}
+details.method summary::after{content:"Show";font-weight:500;color:var(--muted);font-size:12.5px}
+details.method[open] summary::after{content:"Hide"}
+.mg{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;padding:4px 18px 18px;border-top:1px solid var(--line)}
+.mg h4{font-size:12.5px;margin:14px 0 4px}
+.mg p{margin:0;color:var(--ink2);font-size:13px}
+
+@media (max-width:1280px){
+  .verdict{grid-template-columns:minmax(0,1fr)}
+  .vl{border-right:0;border-bottom:1px solid var(--line)}
+}
+@media (max-width:1100px){ .row2{grid-template-columns:minmax(0,1fr)} }
+@media (max-width:860px){
+  .top{position:static}
+  .top .in{height:auto;flex-wrap:wrap;padding:12px 14px;gap:10px 14px}
+  .logo{flex:1 1 100%} .ctl{flex:1 1 auto} .ctl input[type=range]{flex:1;width:auto}
+  .app{display:flex;flex-direction:column;gap:14px;padding:14px 12px 32px}
+  .main{display:contents}
+  .main > *{order:3;min-width:0;max-width:100%}
+  .main > .verdict{order:1}
+  .rail{order:2;min-width:0;max-width:100%;position:static;height:auto;border:1px solid var(--line);border-radius:10px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .st:nth-child(3n){border-right:1px solid var(--line)} .st:nth-child(2n){border-right:0}
+  .st:nth-child(n+4){border-bottom:1px solid var(--line)} .st:nth-child(n+5){border-bottom:0}
+  .st dd{font-size:21px}
+  .chartbox{height:260px}
+}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+/* Monte Carlo additions (same as the backtest page's where shared) */
+a.ghost{text-decoration:none;display:inline-block}
+.toggle button{white-space:nowrap}
+@media (max-width:1180px){.top .in{flex-wrap:wrap;height:auto;padding-top:10px;padding-bottom:10px;row-gap:8px}.logo span{display:none}}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;padding:2px;background:var(--sunk)}
+.seg button{border:0;background:transparent;color:var(--muted);font-size:12px;font-weight:600;padding:5px 9px;border-radius:5px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.f .src{display:block;font-size:11.5px;color:var(--muted);margin-top:3px}
+.mini{border:1px solid var(--line);background:var(--sunk);color:var(--ink2);font:inherit;font-size:12px;font-weight:600;padding:4px 9px;border-radius:5px;cursor:pointer}
+.mini:hover{border-color:var(--line2);color:var(--ink)}
+.prog{height:4px;border-radius:2px;background:var(--sunk);overflow:hidden;margin-top:2px}
+.prog i{display:block;height:100%;background:var(--ink2);width:0;transition:width .2s}
+table.sens{width:100%;border-collapse:collapse;font-size:13px}
+.sens th{text-align:right;font-size:12px;font-weight:600;color:var(--muted);padding:0 0 8px;border-bottom:1px solid var(--line)}
+.sens th:first-child,.sens td:first-child{text-align:left}
+.sens td{text-align:right;padding:8px 0;border-bottom:1px solid var(--line)}
+.sens tr:last-child td{border-bottom:0}
+.sens .cur{font-weight:600}
+#grid{min-width:0}
+.heat td span{display:block;text-align:center;padding:9px 2px;border-radius:4px;font-weight:600}
+.heat td.cur span{box-shadow:inset 0 0 0 2px var(--ink)}
+.lim{margin:0;padding-left:18px;color:var(--ink2);font-size:13px;display:grid;gap:8px}
+.lim b{color:var(--ink)}
+.msg{padding:22px;color:var(--ink2)}
+.msg code{background:var(--sunk);padding:1px 5px;border-radius:4px}
+.chartbox.short{height:260px}
+@media (max-width:860px){ .chartbox.short{height:230px} }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <div class="logo"><div class="glyph" aria-hidden="true"><i></i><i></i></div><b>Flat vs SIP</b><span>Monte Carlo: thousands of possible futures</span></div>
+    <a class="ghost" href="index.html">Calculator</a>
+    <a class="ghost" href="backtest.html">Backtest</a>
+    <label class="ctl"><span>Horizon</span><input type="range" id="horizon" min="1" max="30" step="1"><output id="horizonOut"></output></label>
+    <div class="toggle" role="group" aria-label="Rupees">
+      <button type="button" data-real="0">Nominal</button>
+      <button type="button" data-real="1">Real</button>
+    </div>
+    <div class="toggle" role="group" aria-label="Valuation basis">
+      <button type="button" data-mode="post">After sale and tax</button>
+      <button type="button" data-mode="pre">On paper</button>
+    </div>
+    <button type="button" class="ghost" id="reset">Reset</button>
+  </div>
+</header>
+
+<div class="app">
+  <aside class="rail" aria-label="Assumptions">
+    <header>
+      <h2>Monte Carlo</h2>
+      <p>Your assumptions set the typical growth of each asset; real history (2006–2026) sets how bumpy the ride is.</p>
+    </header>
+    <div class="grp">
+      <button type="button" aria-expanded="true" aria-controls="gs">Simulation</button>
+      <div class="body" id="gs">
+        <div class="f"><div class="r"><span id="qL">Quality</span>
+          <div class="seg" role="group" aria-labelledby="qL"><button type="button" data-q="standard">Standard</button><button type="button" data-q="precise">Precise</button></div></div>
+          <span class="src" id="qNote"></span></div>
+        <div class="f"><div class="r"><label for="seed">Seed</label><span style="display:flex;gap:6px"><input class="v" id="seed" inputmode="numeric" autocomplete="off"><button type="button" class="mini" id="newSeed">New seed</button></span></div>
+          <span class="src">Same seed and settings give the same result.</span></div>
+        <div class="f"><div class="r"><label for="f_sf">Your flat vs city average</label><input class="v" id="f_sf" inputmode="decimal" autocomplete="off"></div>
+          <input type="range" aria-label="Your flat vs city average, volatility a year" id="r_sf" min="0" max="10" step="0.5">
+          <span class="src">An assumption, not data: how much one flat’s price wanders from the big-city index each year.</span></div>
+        <div class="f"><div class="r"><span class="lbl" style="font-size:12.5px;color:var(--ink2)">Share these settings</span><button type="button" class="mini" id="share">Copy link</button></div>
+          <span class="src" id="shareNote" role="status"></span></div>
+      </div>
+    </div>
+    <div id="groups"></div>
+    <footer>Educational model, not financial advice. Settings live in the page address, so a copied link reproduces this run.</footer>
+  </aside>
+
+  <div class="main" id="main">
+    <section class="panel verdict" aria-live="polite">
+      <div class="vl">
+        <div class="eyebrow" id="vEye"></div>
+        <div class="vh" id="vHead">Simulating…</div>
+        <div class="vs" id="vSub"></div>
+        <div class="prog" aria-hidden="true"><i id="progBar"></i></div>
+        <div class="barl"><span id="progL"></span><span id="progR"></span></div>
+      </div>
+      <dl class="stats">
+        <div class="st"><dt>Median gap</dt><dd id="sMed"></dd><small id="sMedf"></small></div>
+        <div class="st"><dt><i style="background:var(--b)"></i>Worst 5% for renting</dt><dd id="sEsB"></dd><small>average gap in those paths</small></div>
+        <div class="st"><dt><i style="background:var(--a)"></i>Worst 5% for buying</dt><dd id="sEsA"></dd><small>average gap in those paths</small></div>
+        <div class="st"><dt><i style="background:var(--a)"></i>A’s net worth</dt><dd id="sA"></dd><small id="sAf"></small></div>
+        <div class="st"><dt><i style="background:var(--b)"></i>B’s net worth</dt><dd id="sB"></dd><small id="sBf"></small></div>
+        <div class="st"><dt>Calculator (smooth growth)</dt><dd id="sCalc"></dd><small>the same inputs with no ups and downs</small></div>
+      </dl>
+    </section>
+
+    <section class="panel" aria-labelledby="fanT">
+      <div class="ph"><h3 id="fanT">Net worth across all paths</h3><span class="note" id="fanN"></span></div>
+      <div class="pb">
+        <div class="legend" id="legFan"></div>
+        <div class="chartbox"><canvas id="chFan" role="img" aria-label="Fan chart of A's and B's net worth by year: median, middle half and middle 80% of paths"></canvas></div>
+      </div>
+    </section>
+
+    <div class="row2">
+      <section class="panel" aria-labelledby="distT">
+        <div class="ph"><h3 id="distT">Final gap, all paths</h3><span class="note" id="distN"></span></div>
+        <div class="pb">
+          <div class="legend" id="legDist"></div>
+          <div class="chartbox short"><canvas id="chDist" role="img" aria-label="Histogram of B's final lead over A across simulated paths"></canvas></div>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="drvT">
+        <div class="ph"><h3 id="drvT">What decides the winner</h3><span class="note">Rank correlation with the final gap</span></div>
+        <div class="pb">
+          <div class="legend" id="legDrv"></div>
+          <div class="chartbox short"><canvas id="chDrv" role="img" aria-label="How strongly each driver moves the final gap"></canvas></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel" aria-labelledby="drvTabT">
+      <div class="ph"><h3 id="drvTabT">Typical values when renting won vs lost</h3><span class="note">Medians across paths</span></div>
+      <div class="pb scroll"><table class="sens" id="drvTab"></table></div>
+    </section>
+
+    <div class="row2">
+      <section class="panel" aria-labelledby="gridT">
+        <div class="ph"><h3 id="gridT">If growth differs from your inputs</h3><span class="note" id="gridN">Chance renting wins</span></div>
+        <div class="pb"><div class="scroll"><table class="heat" id="grid"></table></div></div>
+      </section>
+      <section class="panel" aria-labelledby="stripT">
+        <div class="ph"><h3 id="stripT">Rent growth and loan spread</h3><span class="note">One at a time, same seed</span></div>
+        <div class="pb scroll"><table class="sens" id="strip"></table></div>
+      </section>
+    </div>
+
+    <section class="panel" aria-labelledby="growT">
+      <div class="ph"><h3 id="growT">Growth in the simulation</h3><span class="note">Median matches your input; the average year is better</span></div>
+      <div class="pb scroll"><table class="sens" id="grow"></table></div>
+    </section>
+
+    <section class="panel" aria-labelledby="limT">
+      <div class="ph"><h3 id="limT">What this can’t tell you</h3></div>
+      <div class="pb"><ul class="lim" id="lim"></ul></div>
+    </section>
+
+    <details class="method">
+      <summary>Methodology</summary>
+      <div class="mg" id="method"></div>
+    </details>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script src="model_core.js"></script>
+<script>
+const DEFAULTS = { price:1e7, dpPct:0.25, loanRate:0.08, tenure:20, appreciation:0.073, stamp:0.07, reg:0.01, buyBrok:0.01, legal:20000, procFee:0.0025, interiors:1e6,
+  maint:2000, propTax:50000, repairs:20000, insurance:1888, costEsc:0.05, rent:20000, rentEsc:0.07, rentBrokMonths:1, depMonths:2, renterFurn:300000,
+  equityRet:0.124, ter:0.0032, regime:'new', slab:0.312, claim80C:false, eqLTCG:0.13, ltcgExempt:125000, propLTCG:0.13, sellBrok:0.01, sec54:false, horizon:20, taxMode:'post' };
+const SIM0 = { q:'standard', seed:20261026, sf:0.05, real:false };
+const COUNTS = { standard:2000, precise:10000 };
+const GROUPS = [
+  { name:'Property and loan', open:true, fields:[
+    ['price','Flat price','inr',2e6,5e7,1e5],
+    ['dpPct','Down payment','pct',0.1,1,0.01],
+    ['loanRate','Home-loan rate today','pct',0.05,0.14,0.0005],
+    ['tenure','Loan tenure','yrs',5,30,1],
+    ['appreciation','Flat price growth a year (typical)','pct',0,0.15,0.001],
+  ]},
+  { name:'Rent and investment', open:true, fields:[
+    ['rent','Rent a month, year 1','inr',5000,200000,500],
+    ['rentEsc','Rent increase a year (typical)','pct',0,0.15,0.005],
+    ['equityRet','Nifty 50 return a year (typical)','pct',0.04,0.18,0.001],
+    ['ter','Fund costs a year','pct',0,0.02,0.0001],
+    ['renterFurn','Renter’s furniture','inr',0,2e6,10000],
+    ['depMonths','Deposit, months of rent','mo',0,12,1],
+    ['rentBrokMonths','Brokerage, months of rent','mo',0,3,0.5],
+  ]},
+  { name:'Purchase costs', open:false, fields:[
+    ['stamp','Stamp duty','pct',0,0.1,0.0005],
+    ['reg','Registration','pct',0,0.03,0.0005],
+    ['buyBrok','Purchase brokerage','pct',0,0.03,0.0005],
+    ['legal','Legal and documents','inr',0,200000,1000],
+    ['procFee','Loan processing fee','pct',0,0.02,0.0005],
+    ['interiors','Furnishing and interiors','inr',0,5e6,10000],
+  ]},
+  { name:'Running costs', open:false, fields:[
+    ['maint','Maintenance a month','inr',0,30000,100],
+    ['propTax','Property tax a year','inr',0,300000,1000],
+    ['repairs','Repairs a year','inr',0,300000,1000],
+    ['insurance','Insurance a year','inr',0,50000,100],
+    ['costEsc','Cost increase a year (typical)','pct',0,0.15,0.005],
+  ]},
+  { name:'Tax and exit', open:false, fields:[
+    ['regime','Income-tax regime','select'],
+    ['slab','Tax slab incl. cess','pct',0,0.45,0.001],
+    ['claim80C','Claim 80C on principal (if your ₹1.5 L limit is free)','check'],
+    ['eqLTCG','Equity LTCG incl. cess','pct',0,0.3,0.001],
+    ['ltcgExempt','Tax-free equity gains','inr',0,500000,5000],
+    ['propLTCG','Property LTCG incl. cess','pct',0,0.3,0.001],
+    ['sellBrok','Selling brokerage','pct',0,0.03,0.0005],
+    ['sec54','Section 54: reinvest sale in a home','check'],
+  ]},
+];
+const META = {}; GROUPS.forEach(g => g.fields.forEach(f => META[f[0]] = f));
+
+// ---- state lives in the URL, so a copied link reproduces the run ----
+let p = Object.assign({}, DEFAULTS), sim = Object.assign({}, SIM0), market = null;
+(function readUrl() {
+  const u = new URLSearchParams(location.search);
+  for (const k in DEFAULTS) if (u.has(k)) {
+    const v = u.get(k), d = DEFAULTS[k];
+    p[k] = typeof d === 'number' ? (isFinite(+v) ? +v : d) : typeof d === 'boolean' ? v === '1' : v;
+  }
+  if (u.get('q') === 'precise') sim.q = 'precise';
+  if (u.has('seed') && /^\d+$/.test(u.get('seed'))) sim.seed = Math.min(4294967295, +u.get('seed'));
+  if (u.has('sf') && isFinite(+u.get('sf'))) sim.sf = Math.min(0.1, Math.max(0, +u.get('sf')));
+  sim.real = u.get('real') === '1';
+  p.horizon = Math.min(30, Math.max(1, Math.round(p.horizon)));
+})();
+function urlNow() {
+  const u = new URLSearchParams();
+  for (const k in DEFAULTS) if (p[k] !== DEFAULTS[k]) u.set(k, typeof p[k] === 'boolean' ? (p[k] ? '1' : '0') : p[k]);
+  if (sim.q !== SIM0.q) u.set('q', sim.q);
+  u.set('seed', sim.seed);
+  if (sim.sf !== SIM0.sf) u.set('sf', sim.sf);
+  if (sim.real) u.set('real', '1');
+  return location.pathname + '?' + u.toString();
+}
+
+function inr(x, short) {
+  const s = x < 0 ? '−' : '', a = Math.abs(x);
+  if (a >= 1e7) return s + '₹' + (a / 1e7).toFixed(a >= 1e9 ? 0 : 2) + ' Cr';
+  if (a >= 1e5) return s + '₹' + (a / 1e5).toFixed(short ? 1 : 2) + ' L';
+  return s + '₹' + Math.round(a).toLocaleString('en-IN');
+}
+const lead = g => (g >= 0 ? 'renting ahead by ' : 'buying ahead by ') + inr(Math.abs(g));
+const pct = (x, d) => (x * 100).toFixed(d == null ? 1 : d).replace(/\.0+$|(\.\d*?)0+$/, '$1') + '%';
+function show(id, v) {
+  const t = META[id][2];
+  if (t === 'inr') return inr(v);
+  if (t === 'pct') return pct(v, 2);
+  if (t === 'yrs') return v + (v === 1 ? ' yr' : ' yrs');
+  if (t === 'mo') return v + ' mo';
+  return String(v);
+}
+const raw = (id, v) => META[id][2] === 'pct' ? +(v * 100).toFixed(4) : v;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+
+// ---- assumption groups (the calculator's components) ----
+const painters = [];
+GROUPS.forEach((g, gi) => {
+  const wrap = document.createElement('div'); wrap.className = 'grp';
+  const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = g.name;
+  btn.setAttribute('aria-expanded', String(g.open)); btn.setAttribute('aria-controls', 'g' + gi);
+  const body = document.createElement('div'); body.className = 'body'; body.id = 'g' + gi; body.hidden = !g.open;
+  btn.addEventListener('click', () => { const o = btn.getAttribute('aria-expanded') !== 'true'; btn.setAttribute('aria-expanded', String(o)); body.hidden = !o; });
+  wrap.appendChild(btn); wrap.appendChild(body);
+  g.fields.forEach(f => {
+    const [id, label, type, min, max, step] = f;
+    if (type === 'check') {
+      const l = document.createElement('label'); l.className = 'chk';
+      l.innerHTML = '<input type="checkbox"><span>' + esc(label) + '</span>';
+      const c = l.querySelector('input');
+      c.addEventListener('change', () => { p[id] = c.checked; update(); });
+      painters.push(() => c.checked = !!p[id]);
+      body.appendChild(l); return;
+    }
+    const w = document.createElement('div'); w.className = 'f';
+    if (type === 'select') {
+      w.innerHTML = '<div class="r"><label for="f_regime">' + esc(label) + '</label><select id="f_regime"><option value="new">New (no deductions)</option><option value="old">Old (24b, 80C)</option></select></div>';
+      const s = w.querySelector('select');
+      s.addEventListener('change', () => { p.regime = s.value; update(); });
+      painters.push(() => s.value = p.regime);
+      body.appendChild(w); return;
+    }
+    w.innerHTML = '<div class="r"><label for="f_' + id + '">' + esc(label) + '</label><input class="v" id="f_' + id + '" inputmode="decimal" autocomplete="off"></div>' +
+      '<input type="range" aria-label="' + esc(label) + '" min="' + raw(id, min) + '" max="' + raw(id, max) + '" step="' + raw(id, step) + '">';
+    const box = w.querySelector('.v'), rng = w.querySelector('input[type=range]');
+    painters.push(() => { if (document.activeElement !== box) box.value = show(id, p[id]); rng.value = raw(id, p[id]); });
+    box.addEventListener('focus', () => { box.value = raw(id, p[id]); box.select(); });
+    const commit = () => {
+      const n = parseFloat(String(box.value).replace(/[^0-9.\-]/g, ''));
+      if (isFinite(n)) { p[id] = Math.max(0, type === 'pct' ? n / 100 : n); if (id === 'tenure') p[id] = Math.max(1, Math.round(p[id])); update(); }
+      box.value = show(id, p[id]); rng.value = raw(id, p[id]);
+    };
+    box.addEventListener('blur', commit);
+    box.addEventListener('keydown', e => { if (e.key === 'Enter') { commit(); box.blur(); } });
+    rng.addEventListener('input', () => { const n = +rng.value; p[id] = type === 'pct' ? n / 100 : n; box.value = show(id, p[id]); update(); });
+    body.appendChild(w);
+  });
+  $('groups').appendChild(wrap);
+});
+$('gs').previousElementSibling.addEventListener('click', e => { const b = e.currentTarget, o = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(o)); $('gs').hidden = !o; });
+
+// ---- simulation controls ----
+const hz = $('horizon');
+hz.addEventListener('input', () => { p.horizon = +hz.value; update(); });
+const modeBtns = document.querySelectorAll('[data-mode]'), realBtns = document.querySelectorAll('[data-real]'), qBtns = document.querySelectorAll('[data-q]');
+modeBtns.forEach(b => b.addEventListener('click', () => { p.taxMode = b.dataset.mode; update(); }));
+realBtns.forEach(b => b.addEventListener('click', () => { sim.real = b.dataset.real === '1'; paintAll(); if (last) renderAll(last); history.replaceState(null, '', urlNow()); }));
+qBtns.forEach(b => b.addEventListener('click', () => { sim.q = b.dataset.q; update(); }));
+const seedBox = $('seed');
+seedBox.addEventListener('change', () => { const n = parseInt(seedBox.value, 10); if (isFinite(n) && n >= 0) { sim.seed = Math.min(4294967295, n); update(); } else seedBox.value = sim.seed; });
+$('newSeed').addEventListener('click', () => { const a = new Uint32Array(1); crypto.getRandomValues(a); sim.seed = a[0]; update(); });
+const sfBox = $('f_sf'), sfRng = $('r_sf');
+sfRng.addEventListener('input', () => { sim.sf = +sfRng.value / 100; sfBox.value = pct(sim.sf, 1); update(); });
+sfBox.addEventListener('focus', () => { sfBox.value = +(sim.sf * 100).toFixed(2); sfBox.select(); });
+const sfCommit = () => { const n = parseFloat(sfBox.value); if (isFinite(n)) { sim.sf = Math.min(0.1, Math.max(0, n / 100)); update(); } sfBox.value = pct(sim.sf, 1); };
+sfBox.addEventListener('blur', sfCommit);
+sfBox.addEventListener('keydown', e => { if (e.key === 'Enter') { sfCommit(); sfBox.blur(); } });
+$('share').addEventListener('click', async () => {
+  const url = location.origin + urlNow();
+  try { await navigator.clipboard.writeText(url); $('shareNote').textContent = 'Link copied.'; }
+  catch (e) { $('shareNote').textContent = url; }
+});
+$('reset').addEventListener('click', () => { p = Object.assign({}, DEFAULTS); sim = Object.assign({}, SIM0); update(); });
+
+function paintAll() {
+  hz.value = p.horizon; $('horizonOut').textContent = p.horizon + (p.horizon === 1 ? ' year' : ' years');
+  modeBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === p.taxMode)));
+  realBtns.forEach(b => b.setAttribute('aria-pressed', String((b.dataset.real === '1') === sim.real)));
+  qBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.q === sim.q)));
+  $('qNote').textContent = sim.q === 'standard' ? '2,000 paths: quick, about ±1 point on the chance.' : '10,000 paths: slower, about ±0.5 points.';
+  if (document.activeElement !== seedBox) seedBox.value = sim.seed;
+  if (document.activeElement !== sfBox) sfBox.value = pct(sim.sf, 1);
+  sfRng.value = +(sim.sf * 100).toFixed(2);
+  painters.forEach(f => f());
+}
+
+// ---- worker orchestration ----
+let worker = null, runId = 0, last = null, timer = 0;
+function update() {
+  paintAll();
+  history.replaceState(null, '', urlNow());
+  clearTimeout(timer);
+  timer = setTimeout(start, 250);   // let sliders settle before restarting thousands of paths
+}
+function start() {
+  if (!market) return;
+  if (worker) worker.terminate();
+  worker = new Worker('montecarlo.worker.js');
+  const id = ++runId, n = COUNTS[sim.q], base = { seed: sim.seed, sigmaFlat: sim.sf };
+  const jobs = [{ id: 'main', params: p, opts: Object.assign({ n }, base), live: true }];
+  const grid = [];
+  for (const dh of [0.02, 0, -0.02]) for (const de of [-0.02, 0, 0.02]) grid.push({ key: 'g' + dh + '_' + de, params: Object.assign({}, p, { appreciation: p.appreciation + dh, equityRet: p.equityRet + de }) });
+  const strip = [['r-0.01', { rentEsc: Math.max(0, p.rentEsc - 0.01) }], ['r0.01', { rentEsc: p.rentEsc + 0.01 }],
+    ['s-0.005', { loanRate: Math.max(0, p.loanRate - 0.005) }], ['s0.005', { loanRate: p.loanRate + 0.005 }]];
+  grid.forEach(g => jobs.push({ id: g.key, params: g.params, opts: Object.assign({ n: COUNTS.standard, lite: true }, base) }));
+  strip.forEach(([k, over]) => jobs.push({ id: k, params: Object.assign({}, p, over), opts: Object.assign({ n: COUNTS.standard, lite: true }, base) }));
+  side = {};
+  const t0 = performance.now();
+  worker.onmessage = e => {
+    if (id !== runId) return;
+    const m = e.data;
+    if (m.id === 'main') {   // quick chunk summaries carry headline figures only; keep the last full one for the charts
+      const s = m.summary, full = !!s.fan;
+      last = full ? s : Object.assign({}, last && last.fan ? last : {}, s, { fan: last && last.fan, gaps: last && last.gaps, gapsReal: last && last.gapsReal });
+      last.total = n; last.done = !m.partial; if (!m.partial) last.wallMs = performance.now() - t0;
+      renderAll(last);
+    }
+    else { side[m.id] = m.summary; renderSide(); }
+  };
+  worker.onerror = e => { $('vHead').textContent = 'The simulation stopped with an error'; $('vSub').textContent = e.message || ''; };
+  worker.postMessage({ market, jobs });
+  $('vEye').textContent = 'Simulating ' + n.toLocaleString('en-IN') + ' paths…';
+  $('progBar').style.width = '0%';
+}
+let side = {};
+
+// ---- charts ----
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let charts = {};
+function legend(id, items) { $(id).innerHTML = items.map(([c, t]) => '<span><i style="background:' + c + '"></i>' + esc(t) + '</span>').join(''); }
+function baseOpts(tip) {
+  Chart.defaults.font.family = 'Instrument Sans, system-ui, sans-serif';
+  Chart.defaults.font.size = 12;
+  Chart.defaults.color = css('--muted');
+  return {
+    responsive:true, maintainAspectRatio:false, animation:{duration:0},
+    interaction:{mode:'index', intersect:false},
+    plugins:{ legend:{display:false}, tooltip:{backgroundColor:'#0E1A2B', titleColor:'#fff', bodyColor:'#DCE3EC', borderColor:'#2A374B', borderWidth:1, padding:10, cornerRadius:6, callbacks:tip}},
+    scales:{ x:{grid:{display:false}, border:{color:css('--line2')}, ticks:{maxRotation:0, autoSkipPadding:12}},
+      y:{grid:{color:css('--line')}, border:{display:false}, ticks:{callback: v => inr(v, true)}} }
+  };
+}
+function buildCharts() {
+  if (typeof Chart === 'undefined') {
+    ['chFan', 'chDist', 'chDrv'].forEach(id => $(id).parentElement.innerHTML = '<p class="err">The chart library didn’t load. Reload the page to try again. Every other number still works.</p>');
+    return;
+  }
+  Object.values(charts).forEach(c => c.destroy());
+  const A = css('--a'), B = css('--b');
+  const band = (c, k, fill, alpha) => ({ label:k, data:[], borderColor:'transparent', backgroundColor:c + alpha, fill, pointRadius:0, pointHoverRadius:0, tension:0.25 });
+  const med = (c, l) => ({ label:l, data:[], borderColor:c, backgroundColor:c, borderWidth:2.25, pointRadius:0, pointHoverRadius:4, tension:0.25, fill:false });
+  const fanSets = [];
+  for (const [c, l] of [[A, 'A median'], [B, 'B median']]) {
+    fanSets.push(band(c, 'p10', false, '00'), band(c, 'p90', '-1', '1F'), band(c, 'p25', false, '00'), band(c, 'p75', '-1', '33'), med(c, l));
+  }
+  const fo = baseOpts({ title: i => 'Year ' + i[0].label, label: c => c.dataset.label.endsWith('median') ? ' ' + c.dataset.label + ': ' + inr(c.parsed.y) : null });
+  fo.plugins.tooltip.filter = i => i.dataset.label.endsWith('median');
+  charts.fan = new Chart($('chFan'), { type:'line', data:{ labels:[], datasets:fanSets }, options:fo });
+  const dOpts = baseOpts({ title: i => i[0].label, label: c => ' ' + c.parsed.y + ' paths' });
+  dOpts.scales.y.ticks = { precision:0 };
+  dOpts.scales.x.title = { display:true, text:'B’s final lead, ₹ Cr (negative = A ahead)' };
+  charts.dist = new Chart($('chDist'), { type:'bar', data:{ labels:[], datasets:[{ data:[], backgroundColor:[], borderRadius:3, barPercentage:0.92, categoryPercentage:0.92 }] }, options:dOpts });
+  const rOpts = baseOpts({ label: c => ' rank correlation ' + c.parsed.x.toFixed(2) });
+  rOpts.indexAxis = 'y'; rOpts.interaction = { mode:'nearest', intersect:true, axis:'y' };
+  rOpts.scales = { x:{ min:-1, max:1, grid:{color:css('--line')}, border:{display:false}, ticks:{ callback: v => v.toFixed(1) } }, y:{ grid:{display:false}, border:{color:css('--line2')} } };
+  charts.drv = new Chart($('chDrv'), { type:'bar', data:{ labels:[], datasets:[{ data:[], backgroundColor:[], borderRadius:3, barPercentage:0.7 }] }, options:rOpts });
+  legend('legFan', [[A, 'A buys the flat'], [B, 'B rents and invests'], [css('--muted'), 'bands: middle half and middle 80% of paths']]);
+  legend('legDist', [[B, 'B ahead'], [A, 'A ahead']]);
+  legend('legDrv', [[B, 'higher value helps renting'], [A, 'higher value helps buying']]);
+  if (last) renderAll(last);
+}
+
+// ---- render ----
+function renderAll(s) {
+  const real = sim.real, H = p.horizon, post = p.taxMode === 'post', A = css('--a'), B = css('--b');
+  const g = real ? s.gapReal : s.gap, n = s.n, total = s.total || n;
+  $('progBar').style.width = (100 * n / total) + '%';
+  $('progL').textContent = n.toLocaleString('en-IN') + ' of ' + total.toLocaleString('en-IN') + ' paths' + (s.done ? '' : ', refining…');
+  $('progR').textContent = s.done && s.wallMs ? (s.wallMs / 1000).toFixed(1) + ' s' : '';
+  $('vEye').textContent = H + ' years · ' + (post ? 'after sale and tax' : 'on paper') + ' · ' + (real ? 'today’s rupees' : 'nominal rupees') + ' · seed ' + sim.seed;
+  const P = s.P, rentWins = P >= 0.5;
+  const vh = $('vHead'); vh.className = 'vh ' + (rentWins ? 'b' : 'a');
+  vh.textContent = (rentWins ? 'Renting' : 'Buying') + ' wins in ' + pct(rentWins ? P : 1 - P) + ' of paths';
+  $('vSub').textContent = '± ' + (s.se * 100).toFixed(1) + ' points from simulation noise. In the typical (median) path, ' + lead(g.p50) + '.';
+  $('sMed').textContent = (g.p50 >= 0 ? 'B +' : 'A +') + inr(Math.abs(g.p50)); $('sMedf').textContent = 'middle 90%: ' + inr(g.p5, true) + ' to ' + inr(g.p95, true);
+  const who = v => (v >= 0 ? 'B +' : 'A +') + inr(Math.abs(v));
+  $('sEsB').textContent = who(g.esLow); $('sEsA').textContent = who(g.esHigh);
+  if (s.A) {
+    const a = real ? s.Areal : s.A, b = real ? s.Breal : s.B;
+    $('sA').textContent = inr(a.p50); $('sAf').textContent = 'median; 90% between ' + inr(a.p5, true) + ' and ' + inr(a.p95, true);
+    $('sB').textContent = inr(b.p50); $('sBf').textContent = 'median; 90% between ' + inr(b.p5, true) + ' and ' + inr(b.p95, true);
+  }
+  const calc = simulate(Object.assign({}, p), { fast:true });
+  $('sCalc').textContent = (calc.gap >= 0 ? 'B +' : 'A +') + inr(Math.abs(calc.gap));
+  if (!charts.fan || !s.fan) return;
+  const fa = real ? s.fan.Areal : s.fan.A, fb = real ? s.fan.Breal : s.fan.B, keys = ['p10', 'p90', 'p25', 'p75', 'p50'];
+  charts.fan.data.labels = fa.p50.map((_, i) => i);
+  keys.forEach((k, j) => { charts.fan.data.datasets[j].data = fa[k]; charts.fan.data.datasets[5 + j].data = fb[k]; });
+  charts.fan.update();
+  $('fanN').textContent = real ? 'Today’s rupees, each path deflated by its own inflation' : 'Nominal rupees, at each year end';
+  const gaps = Array.from(real ? s.gapsReal : s.gaps).map(x => x / 1e7);
+  const lo = Math.floor(Math.min(0, ...gaps)), hi = Math.ceil(Math.max(0, pct2(gaps, 0.99)));
+  const nb = 24, w = (hi - lo) / nb, counts = new Array(nb).fill(0);
+  gaps.forEach(x => counts[Math.max(0, Math.min(nb - 1, Math.floor((x - lo) / w)))]++);
+  charts.dist.data.labels = counts.map((_, i) => (lo + i * w).toFixed(1) + ' to ' + (lo + (i + 1) * w).toFixed(1) + (i === nb - 1 ? ' and above' : ''));
+  charts.dist.data.datasets[0].data = counts;
+  charts.dist.data.datasets[0].backgroundColor = counts.map((_, i) => lo + (i + 0.5) * w >= 0 ? B : A);
+  charts.dist.options.scales.x.ticks.callback = (v, i) => (lo + i * w).toFixed(0);
+  charts.dist.update();
+  $('distN').textContent = n.toLocaleString('en-IN') + ' paths; the top 1% are folded into the last bar';
+  charts.drv.data.labels = s.drivers.map(d => d.name);
+  charts.drv.data.datasets[0].data = s.drivers.map(d => d.rho);
+  charts.drv.data.datasets[0].backgroundColor = s.drivers.map(d => d.rho >= 0 ? B : A);
+  charts.drv.update();
+  const fmt = (name, v) => v == null ? '—' : name.startsWith('Year') ? 'year ' + Math.round(v) : pct(v, 2);
+  let t = '<thead><tr><th scope="col">Driver</th><th scope="col">Renting won</th><th scope="col">Renting lost</th></tr></thead><tbody>';
+  s.drivers.forEach(d => t += '<tr><td>' + esc(d.name) + '</td><td>' + fmt(d.name, d.medWin) + '</td><td>' + fmt(d.name, d.medLose) + '</td></tr>');
+  $('drvTab').innerHTML = t + '</tbody>';
+  const names = { eq:'Index fund (after costs)', house:'Flat prices (city index)', rent:'Rent', cpi:'Running costs (inflation)' };
+  t = '<thead><tr><th scope="col">Driver</th><th scope="col">Your input</th><th scope="col">Typical (median) path</th><th scope="col">Average year</th></tr></thead><tbody>';
+  for (const k in names) { const v = s.growth[k]; t += '<tr><td>' + names[k] + '</td><td>' + pct(v.target, 2) + '</td><td>' + pct(v.median, 2) + '</td><td>' + pct(v.arith, 2) + '</td></tr>'; }
+  $('grow').innerHTML = t + '</tbody>';
+  renderSide();
+}
+const pct2 = (a, q) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor((s.length - 1) * q)]; };
+
+function renderSide() {
+  const cell = (key, cur) => {
+    const s = key === 'g0_0' && sim.q === 'standard' && last && last.done ? last : side[key];
+    if (!s) return '<td><span style="color:var(--muted)">…</span></td>';
+    const k = Math.round(8 + 70 * Math.abs(s.P - 0.5) * 2), c = s.P >= 0.5 ? '--b' : '--a';
+    return '<td class="' + (cur ? 'cur' : '') + '"><span style="background:color-mix(in srgb, var(' + c + ') ' + k + '%, var(--surface));color:' + (k > 50 ? 'var(--on)' : 'var(--ink)') + '">' + pct(s.P, 0) + '</span></td>';
+  };
+  let h = '<thead><tr><th class="c" scope="col">Flat ↓ / Nifty →</th>' + [-0.02, 0, 0.02].map(d => '<th scope="col">' + pct(p.equityRet + d, 1) + '</th>').join('') + '</tr></thead><tbody>';
+  for (const dh of [0.02, 0, -0.02]) {
+    h += '<tr><th scope="row">' + pct(p.appreciation + dh, 1) + '</th>' + [-0.02, 0, 0.02].map(de => cell('g' + dh + '_' + de, dh === 0 && de === 0)).join('') + '</tr>';
+  }
+  $('grid').innerHTML = h + '</tbody>';
+  $('gridN').textContent = 'Chance renting wins, 2,000 paths each, same seed';
+  const center = side['g0_0'] || (sim.q === 'standard' && last && last.done ? last : null);
+  const v = k => side[k] ? pct(side[k].P, 0) : '…', c = center ? pct(center.P, 0) : '…';
+  let t = '<thead><tr><th scope="col">Change</th><th scope="col">Lower</th><th scope="col">Your input</th><th scope="col">Higher</th></tr></thead><tbody>';
+  t += '<tr><td>Rent growth ±1 pt (' + pct(p.rentEsc, 1) + ')</td><td>' + v('r-0.01') + '</td><td class="cur">' + c + '</td><td>' + v('r0.01') + '</td></tr>';
+  t += '<tr><td>Loan spread ±0.5 pt</td><td>' + v('s-0.005') + '</td><td class="cur">' + c + '</td><td>' + v('s0.005') + '</td></tr>';
+  $('strip').innerHTML = t + '</tbody>';
+}
+
+function staticText() {
+  $('lim').innerHTML = [
+    '<b>Your growth assumptions matter more than the randomness.</b> The simulation varies the path, not your long-run expectations. History can’t pin down the average equity return to within several points a year, so look at the grid above.',
+    '<b>Flat prices: one big-city index, about 17 years, one boom.</b> House-price risk here comes mostly from modelling (smoothing removed, your flat vs the city average), not from observed history. That index never fell over a full year.',
+    '<b>Recombining one history.</b> Paths are stitched from blocks of 2006–2026 (equity) and 2009–2026 (everything else). A 20-year path is longer than that history, so it re-uses it, and it can’t contain a longer property cycle than the one we saw.',
+    '<b>Equity and flat prices are simulated as unrelated</b>, because the data can’t detect a link. If they tend to move together, renting’s chance is a few points higher; if they move oppositely, a little lower.',
+    '<b>Your flat vs the city average is an assumption.</b> The slider sets how much one flat’s price wanders from the index; no Indian data pins it down. Try 0% and 10%.',
+    '<b>These are model probabilities, not forecasts.</b> Real-world history offers only one or two independent 10-year tests.',
+    '<b>Not modelled:</b> time to sell, forced sales, job loss, tax-law changes, rent control, HRA exemption, moving costs.',
+  ].map(x => '<li>' + x + '</li>').join('');
+  const m = market.meta;
+  $('method').innerHTML =
+    '<div><h4>How a path is built</h4><p>Index-fund returns are drawn in runs of months from 2006–2026, so crashes like 2008 stay intact. Flat prices, rent, inflation and the repo rate are drawn together in runs of quarters from 2009–2026, so their links survive. Each path is then shifted so its typical growth matches your inputs.</p></div>' +
+    '<div><h4>Flat prices</h4><p>The big-city index is an average of each quarter’s deals, which smooths it. We remove that smoothing (Geltner method; how much is itself uncertain, so it varies by path) and add your flat’s own wander from the index.</p></div>' +
+    '<div><h4>Loan rate</h4><p>Your rate today is the repo rate plus a spread. The repo rate moves as it has historically, within 3.5%–9.5%, and the loan resets every quarter; the bank keeps your EMI and moves the end date, up to 30 years.</p></div>' +
+    '<div><h4>Reproducible</h4><p>The same seed, settings and data give the same numbers on any device using the same browser engine. Data built ' + esc(m.generated_at.slice(0, 10)) + ' (pipeline ' + esc(m.pipeline_version) + ', commit ' + esc((m.git_commit || '').slice(0, 7)) + ').</p></div>';
+}
+
+function failLoad(e) {
+  $('main').innerHTML = '<section class="panel"><div class="msg"><h3 style="margin:0 0 6px;font-size:15px">Couldn’t load the market data</h3>' +
+    '<p>This page reads <code>data/market.json</code> and runs in a background worker. Browsers block both when the page is opened as a file, so serve the <code>web</code> folder over a local web server, for example <code>python -m http.server 8000 --directory web</code>, then open <code>http://localhost:8000/montecarlo.html</code>.</p>' +
+    '<p style="color:var(--muted)">' + esc(String(e)) + '</p></div></section>';
+}
+
+fetch('data/market.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(d => {
+  market = d;
+  staticText();
+  paintAll();
+  buildCharts();
+  start();
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  if (mq.addEventListener) mq.addEventListener('change', buildCharts);
+  new MutationObserver(buildCharts).observe(document.documentElement, { attributes:true, attributeFilter:['data-theme'] });
+}).catch(failLoad);
+</script>
+</body>
+</html>

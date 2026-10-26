@@ -111,7 +111,7 @@ def build():
                   'meaning': {'real': 'published value (or a direct transform of one)', 'interpolated': 'between two published quarterly values',
                               'approximation': 'model of a rate that did not exist yet', 'proxy': 'another series stands in for this one',
                               'fallback': 'second-choice source for this series', 'smoothed': 'adjusted to remove a step jump'}},
-        'loan_rate': {'spread': round(spread, 6), 'spread_basis': f'calculator loan rate {CALC_LOAN_RATE} minus latest repo {float(repo_d.iloc[-1])} on {repo_d.index[-1].date()}'
+        'loan_rate': {'spread': round(spread, 6), 'latest_repo': float(repo_d.iloc[-1]), 'spread_basis': f'calculator loan rate {CALC_LOAN_RATE} minus latest repo {float(repo_d.iloc[-1])} on {repo_d.index[-1].date()}'
                       if LOAN_SPREAD is None else 'set by LOAN_SPREAD', 'approximation_before': EBLR_START},
         **log,
         'sources': json.loads((RAW / 'manifest.json').read_text()),

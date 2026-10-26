@@ -4,46 +4,177 @@
   "title": "Flat vs SIP market data",
   "description": "The data file the web pages read. Written by pipeline/transform/publish.py from the validated monthly panel.",
   "type": "object",
-  "required": ["meta", "series", "stats"],
+  "required": [
+    "meta",
+    "series",
+    "stats",
+    "mc"
+  ],
   "additionalProperties": false,
   "$defs": {
-    "month": {"type": "string", "pattern": "^(19|20)\\d{2}-(0[1-9]|1[0-2])$"},
-    "flag": {"enum": ["real", "interpolated", "approximation", "proxy", "fallback", "smoothed"]},
-    "name": {"enum": ["fund", "fund_reg", "liquid", "house_idx", "house_real_idx", "cpi", "cpi_implied", "rent_idx_raw", "rent_idx", "repo", "loan_rate"]}
+    "month": {
+      "type": "string",
+      "pattern": "^(19|20)\\d{2}-(0[1-9]|1[0-2])$"
+    },
+    "flag": {
+      "enum": [
+        "real",
+        "interpolated",
+        "approximation",
+        "proxy",
+        "fallback",
+        "smoothed"
+      ]
+    },
+    "name": {
+      "enum": [
+        "fund",
+        "fund_reg",
+        "liquid",
+        "house_idx",
+        "house_real_idx",
+        "cpi",
+        "cpi_implied",
+        "rent_idx_raw",
+        "rent_idx",
+        "repo",
+        "loan_rate"
+      ]
+    }
   },
   "properties": {
     "meta": {
       "type": "object",
-      "required": ["generated_at", "pipeline_version", "git_commit", "git_dirty", "panel_end", "flag_meaning", "loan_rate", "series"],
+      "required": [
+        "generated_at",
+        "pipeline_version",
+        "git_commit",
+        "git_dirty",
+        "panel_end",
+        "flag_meaning",
+        "loan_rate",
+        "series"
+      ],
       "additionalProperties": false,
       "properties": {
-        "generated_at": {"type": "string", "format": "date-time"},
-        "pipeline_version": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$"},
-        "git_commit": {"type": ["string", "null"], "pattern": "^[0-9a-f]{40}$"},
-        "git_dirty": {"type": "boolean", "description": "true if the code had uncommitted changes when this file was generated"},
-        "panel_end": {"$ref": "#/$defs/month"},
-        "flag_meaning": {"type": "object", "propertyNames": {"$ref": "#/$defs/flag"}, "additionalProperties": {"type": "string"}},
+        "generated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "pipeline_version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "git_commit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "git_dirty": {
+          "type": "boolean",
+          "description": "true if the code had uncommitted changes when this file was generated"
+        },
+        "panel_end": {
+          "$ref": "#/$defs/month"
+        },
+        "flag_meaning": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/flag"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
         "loan_rate": {
-          "type": "object", "required": ["spread", "spread_basis", "approximation_before"],
-          "properties": {"spread": {"type": "number", "minimum": 0, "maximum": 0.1}, "spread_basis": {"type": "string"}, "approximation_before": {"$ref": "#/$defs/month"}}
+          "type": "object",
+          "required": [
+            "spread",
+            "spread_basis",
+            "approximation_before",
+            "latest_repo"
+          ],
+          "properties": {
+            "spread": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.1
+            },
+            "spread_basis": {
+              "type": "string"
+            },
+            "approximation_before": {
+              "$ref": "#/$defs/month"
+            },
+            "latest_repo": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.2
+            }
+          }
         },
         "series": {
-          "type": "object", "propertyNames": {"$ref": "#/$defs/name"}, "minProperties": 11,
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "minProperties": 11,
           "additionalProperties": {
             "type": "object",
-            "required": ["description", "source", "units", "frequency", "first", "last", "flags"],
+            "required": [
+              "description",
+              "source",
+              "units",
+              "frequency",
+              "first",
+              "last",
+              "flags"
+            ],
             "additionalProperties": false,
             "properties": {
-              "description": {"type": "string", "minLength": 1},
-              "source": {"type": "string", "minLength": 1},
-              "units": {"type": "string", "minLength": 1},
-              "frequency": {"const": "monthly"},
-              "first": {"$ref": "#/$defs/month"},
-              "last": {"$ref": "#/$defs/month"},
+              "description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1
+              },
+              "units": {
+                "type": "string",
+                "minLength": 1
+              },
+              "frequency": {
+                "const": "monthly"
+              },
+              "first": {
+                "$ref": "#/$defs/month"
+              },
+              "last": {
+                "$ref": "#/$defs/month"
+              },
               "flags": {
-                "type": "array", "minItems": 1,
+                "type": "array",
+                "minItems": 1,
                 "description": "Runs of months sharing a quality flag: [flag, first month, last month]",
-                "items": {"type": "array", "prefixItems": [{"$ref": "#/$defs/flag"}, {"$ref": "#/$defs/month"}, {"$ref": "#/$defs/month"}], "items": false, "minItems": 3}
+                "items": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "$ref": "#/$defs/flag"
+                    },
+                    {
+                      "$ref": "#/$defs/month"
+                    },
+                    {
+                      "$ref": "#/$defs/month"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 3
+                }
               }
             }
           }
@@ -51,41 +182,409 @@
       }
     },
     "series": {
-      "type": "object", "propertyNames": {"$ref": "#/$defs/name"}, "minProperties": 11,
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name"
+      },
+      "minProperties": 11,
       "additionalProperties": {
-        "type": "object", "required": ["start", "values"], "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "start",
+          "values"
+        ],
+        "additionalProperties": false,
         "properties": {
-          "start": {"$ref": "#/$defs/month"},
-          "values": {"type": "array", "minItems": 12, "items": {"type": "number"}, "description": "One value per month from start, no gaps"}
+          "start": {
+            "$ref": "#/$defs/month"
+          },
+          "values": {
+            "type": "array",
+            "minItems": 12,
+            "items": {
+              "type": "number"
+            },
+            "description": "One value per month from start, no gaps"
+          }
         }
       }
     },
     "stats": {
-      "type": "object", "required": ["method", "series", "correlation"], "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "method",
+        "series",
+        "correlation"
+      ],
+      "additionalProperties": false,
       "properties": {
-        "method": {"type": "string"},
+        "method": {
+          "type": "string"
+        },
         "series": {
-          "type": "object", "propertyNames": {"$ref": "#/$defs/name"},
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
           "additionalProperties": {
-            "type": "object", "required": ["change", "frequency", "from", "to", "n", "mean_annual", "vol_annual"], "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "change",
+              "frequency",
+              "from",
+              "to",
+              "n",
+              "mean_annual",
+              "vol_annual"
+            ],
+            "additionalProperties": false,
             "properties": {
-              "change": {"enum": ["log change", "change in rate"]},
-              "frequency": {"enum": ["monthly", "quarterly"]},
-              "from": {"$ref": "#/$defs/month"}, "to": {"$ref": "#/$defs/month"},
-              "n": {"type": "integer", "minimum": 20},
-              "mean_annual": {"type": "number"},
-              "vol_annual": {"type": "number", "exclusiveMinimum": 0}
+              "change": {
+                "enum": [
+                  "log change",
+                  "change in rate"
+                ]
+              },
+              "frequency": {
+                "enum": [
+                  "monthly",
+                  "quarterly"
+                ]
+              },
+              "from": {
+                "$ref": "#/$defs/month"
+              },
+              "to": {
+                "$ref": "#/$defs/month"
+              },
+              "n": {
+                "type": "integer",
+                "minimum": 20
+              },
+              "mean_annual": {
+                "type": "number"
+              },
+              "vol_annual": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
             }
           }
         },
         "correlation": {
-          "type": "object", "required": ["names", "frequency", "from", "to", "n", "matrix"], "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "names",
+            "frequency",
+            "from",
+            "to",
+            "n",
+            "matrix"
+          ],
+          "additionalProperties": false,
           "properties": {
-            "names": {"type": "array", "items": {"$ref": "#/$defs/name"}, "minItems": 2},
-            "frequency": {"const": "quarterly"},
-            "from": {"type": "string", "pattern": "^\\d{4}Q[1-4]$"}, "to": {"type": "string", "pattern": "^\\d{4}Q[1-4]$"},
-            "n": {"type": "integer", "minimum": 20},
-            "matrix": {"type": "array", "items": {"type": "array", "items": {"type": "number", "minimum": -1, "maximum": 1}}}
+            "names": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/name"
+              },
+              "minItems": 2
+            },
+            "frequency": {
+              "const": "quarterly"
+            },
+            "from": {
+              "type": "string",
+              "pattern": "^\\d{4}Q[1-4]$"
+            },
+            "to": {
+              "type": "string",
+              "pattern": "^\\d{4}Q[1-4]$"
+            },
+            "n": {
+              "type": "integer",
+              "minimum": 20
+            },
+            "matrix": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -1,
+                  "maximum": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "mc": {
+      "description": "Monte Carlo inputs (docs/monte_carlo_design.md), built by pipeline/mc/estimate.py from the rounded series above.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pool_e",
+        "house_obs",
+        "pool_s",
+        "alpha",
+        "blocks",
+        "repo",
+        "seasonal",
+        "ar_sieve"
+      ],
+      "properties": {
+        "pool_e": {
+          "type": "object",
+          "required": [
+            "start",
+            "x"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "start": {
+              "$ref": "#/$defs/month"
+            },
+            "x": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 120
+            }
+          }
+        },
+        "house_obs": {
+          "type": "object",
+          "required": [
+            "start",
+            "x"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "start": {
+              "$ref": "#/$defs/month"
+            },
+            "x": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 40
+            }
+          }
+        },
+        "pool_s": {
+          "type": "object",
+          "required": [
+            "first_block",
+            "rent",
+            "cpi",
+            "drepo",
+            "window60_offset"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "first_block": {
+              "$ref": "#/$defs/month"
+            },
+            "rent": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 40
+            },
+            "cpi": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 40
+            },
+            "drepo": {
+              "type": "array",
+              "minItems": 40,
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            },
+            "window60_offset": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "alpha": {
+          "type": "object",
+          "required": [
+            "hat",
+            "se",
+            "step",
+            "max"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "hat": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.9
+            },
+            "se": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "step": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "max": {
+              "type": "number",
+              "maximum": 0.9
+            }
+          }
+        },
+        "blocks": {
+          "type": "object",
+          "required": [
+            "equity_months",
+            "slow_quarters"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "equity_months": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "slow_quarters": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "repo": {
+          "type": "object",
+          "required": [
+            "latest",
+            "bounds"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "latest": {
+              "type": "number"
+            },
+            "bounds": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        "seasonal": {
+          "type": "object",
+          "required": [
+            "rent",
+            "cpi"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "rent": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 12,
+              "maxItems": 12
+            },
+            "cpi": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 12,
+              "maxItems": 12
+            }
+          }
+        },
+        "ar_sieve": {
+          "type": "object",
+          "required": [
+            "aic",
+            "ar4"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "aic": {
+              "type": "object",
+              "required": [
+                "p",
+                "phi",
+                "resid"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "p": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4
+                },
+                "phi": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 1,
+                  "maxItems": 4
+                },
+                "resid": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 40
+                }
+              }
+            },
+            "ar4": {
+              "type": "object",
+              "required": [
+                "p",
+                "phi",
+                "resid"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "p": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4
+                },
+                "phi": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 1,
+                  "maxItems": 4
+                },
+                "resid": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 40
+                }
+              }
+            }
           }
         }
       }

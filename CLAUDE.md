@@ -18,7 +18,7 @@ Compares two people with identical cash: A buys a flat with a home loan; B rents
 ## Target product: three pages, one app
 1. **Calculator**: the existing tool (`web/index.html`, maths in `web/model_core.js`). Smooth constant growth rates.
 2. **Backtest** (`web/backtest.html`, built Phase 5): pick a start date and horizon; replay real historical paths for flat prices, fund NAV, rent, inflation and loan rates. Show nominal and inflation-adjusted results. Reads `web/data/market.json`, so it must be served over HTTP (`python -m http.server 8000 --directory web`, or the `web` entry in `.claude/launch.json`); opened as a file it shows how to do that.
-3. **Monte Carlo**: thousands of random paths using volatility and correlation estimated from the same data; show the distribution and the probability that renting wins.
+3. **Monte Carlo** (`web/montecarlo.html`, built Phase 6b): thousands of paths from a two-pool block bootstrap of the same history, drift anchored on the user's inputs; P(renting wins) ± SE, fans, gap distribution, drift grid. Design and every figure: `docs/monte_carlo_design.md`.
 
 ## Architecture
 - `web/`: the static site, the only folder that deploys. `web/model_core.js` is the single canonical engine; every page loads it.
@@ -30,6 +30,9 @@ Compares two people with identical cash: A buys a flat with a home loan; B rents
 - **One test command: `python -m pytest tests`.** It runs the extract and transform unit tests, the data-quality checks on the committed panel, the market.json schema/size/consistency tests, the Python-vs-JS parity tests (smooth inputs, real historical windows, loan-rate shocks; via Node) and the Node tests (`node --test "tests/*.test.js"`: calculator goldens and backtest checks, also runnable alone). `tests/engine.js` loads the engine and market data for the Node tests.
 - Engine API (`web/model_core.js`): `simulate(p, {paths, reset, maxTenureYears})` (paths optional; without them the output is bit-identical to the frozen calculator), `backtest(params, market, 'YYYY-MM', years, options)`, `backtestAll(params, market, years, options)` → `{results, n, bWins, independent}`. Options: entryMode 'same flat'|'same deal', strict, spread, reset 'tenure'|'emi', maxTenureYears, rent/loan/costs 'historical'|'fixed', fund 'fund'|'fund_reg'.
 - `web/backtest.html` copies the calculator's stylesheet verbatim plus a few additions; keep them in step by hand until a shared stylesheet is approved. The calculator's only change is a header link to the backtest.
+- Monte Carlo: `web/montecarlo.js` (simulator; reuses `simulate()` with paths), `web/montecarlo.worker.js` (Web Worker), `web/montecarlo.html`. Inputs: the `mc` block of market.json, built by `pipeline/mc/estimate.py` from the same rounded series the pages read. State lives in the page URL (inputs, seed, quality, single-flat risk).
+- Design-doc provenance: `python -m pipeline.mc.design_report` regenerates every figure in `docs/monte_carlo_design.md` (generated blocks) and `docs/mc_design_numbers.json`, running the committed JS simulator through Node (`pipeline/mc/report.js`). `tests/test_design_doc.py` fails if the doc is stale. Regenerate after any change to the pipeline data or the simulator.
+- Node tests load the page scripts through `new Function` (one shared scope, like a browser), not a `vm` sandbox: top-level names in a vm context are ~40× slower, which distorted timings.
 - `pipeline/__init__.py` holds `__version__`; bump it when the pipeline's output can change.
 - Phase prompts are saved verbatim in `docs/prompts/phase-N.md`.
 - Pages stay static HTML/JS (no server). Re-run the pipeline monthly.
@@ -55,6 +58,7 @@ Compares two people with identical cash: A buys a flat with a home loan; B rents
 - Strict mode (owner's ruling, Phase 6a review) excludes only proxy and fallback months. 'approximation' (pre-Oct 2019 loan rates: a modelling rule, not missing data) and 'smoothed' (2017 rent) are allowed; the page notes when a window contains approximated loan rates.
 - Win rates always show the independent-window count: greedy non-overlapping windows from the first valid start. Today: 1 at 10 and 15 years, 3 at 5 years.
 - The prototype reproduction (25/25 at 15y, 61/85 at 10y) uses same deal, fixed 7% rent, 8% loan, 5% costs and the regular-plan fund (`tests/backtest.test.js`).
+- Monte Carlo (Phase 6b, owner-approved design rev. 2): two pools (equity monthly, expected block 6; house/rent/CPI/repo in 3-month blocks ending at BIS mid-quarter months, expected block 12), Geltner α per path, single-flat risk 5% default, repo reflecting [3.5%, 9.5%], median calibration on the first 2,000 paths (so Standard is a prefix of Precise; Precise's median then differs from the input by the calibration set's sampling error, shown in the doc), Standard 2,000 / Precise 10,000, chunks of 500 with cheap headline updates and a full summary every 2,000. AR-sieve is a sensitivity only. `Math.pow` in the frozen engine stays (owner's decision), so results are bit-identical within a JS engine family, display-identical across engines.
 - Phase 6a design doc: property volatility gets Geltner-style de-smoothing of the appraisal/average-based index, plus a separate, labelled single-property-risk setting.
 
 ## Open questions (owner to decide later; calculator stays frozen meanwhile)
@@ -64,7 +68,8 @@ Compares two people with identical cash: A buys a flat with a home loan; B rents
 ## Deferred to Phase 7 (logged at the Phase 5 review)
 - Shared stylesheet for both pages: approved for Phase 7, with a before/after screenshot comparison of the calculator.
 - Type-hierarchy finding from the design checker (heading vs body sizes too close): owner decides in Phase 7, for both pages together.
-- Automated browser smoke tests (load, no console errors, key controls, 390 px).
+- Automated browser smoke tests (load, no console errors, key controls, 390 px), including the cross-engine check that Chromium, WebKit and Firefox display identical Monte Carlo results for a fixed seed (design §10).
+- The three pages each carry a copy of the calculator's stylesheet; the backtest and Monte Carlo pages add a header wrap below 1,180 px for their extra links.
 
 ## Data sources (tested)
 | Series | Source | Notes |
@@ -96,4 +101,4 @@ Compares two people with identical cash: A buys a flat with a home loan; B rents
 1. Set up the repo and a Python environment. Make the pipeline download FRED, AMFI/mfapi and MoSPI data itself.
 2. Ingest CPI housing for rent growth, and repo-based loan-rate paths.
 3. Write `data/market.json` and a parity test (Python vs JS).
-4. Build the Backtest page (done, Phase 5), then the Monte Carlo page.
+4. Build the Backtest page (done, Phase 5), then the Monte Carlo page (done, Phase 6b).
