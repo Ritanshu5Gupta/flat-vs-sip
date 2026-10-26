@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flat vs SIP — data sources and terms</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="doc-page">
+<div id="site-nav" class="site-nav"></div>
+<header class="top"><div class="in"><div class="logo"><div class="glyph" aria-hidden="true"><i></i><i></i></div><b>Flat vs SIP</b><span>Data sources and terms</span></div></div></header>
+<main class="doc">
+  <section class="panel"><div class="pb">
+    <h1>Data sources and terms</h1>
+    <p>Every number on these pages traces back to one of the sources below. Dates are read from the current data file (<span id="built">loading…</span>). We use free, public sources only, credit each one, and list the terms we rely on, including where they are unclear.</p>
+  </div></section>
+
+  <section class="panel"><div class="pb">
+    <h2>Flat prices: Bank for International Settlements, via FRED</h2>
+    <p><b>Series:</b> Residential Property Prices for India, nominal (QINN628BIS) and real (QINR628BIS), quarterly. <b>Covered:</b> <span data-cover="house_idx"></span>.</p>
+    <p><b>Citation:</b> Bank for International Settlements, Residential Property Prices for India [QINN628BIS, QINR628BIS], retrieved from FRED, Federal Reserve Bank of St. Louis; https://fred.stlouisfed.org/series/QINN628BIS.</p>
+    <p><b>Terms we rely on:</b> FRED labels these series “Copyrighted: Citation required”: they may be used with attribution to the BIS and FRED (<a href="https://fred.stlouisfed.org/legal/">FRED legal notices</a>). Uses beyond that need the BIS’s permission. We also use the ratio of the two series as an inflation cross-check.</p>
+  </div></section>
+
+  <section class="panel"><div class="pb">
+    <h2>Inflation and rent: Ministry of Statistics and Programme Implementation (MoSPI)</h2>
+    <p><b>Series:</b> Consumer Price Index, all-India urban: general index and housing (base 2012), then actual rents (base 2024), monthly, linked on growth rates. <b>Covered:</b> inflation <span data-cover="cpi"></span>; rent <span data-cover="rent_idx"></span>. Before 2011, inflation falls back to the BIS-implied deflator and rent follows inflation; those months are labelled as stand-ins wherever they’re used.</p>
+    <p><b>Citation:</b> National Statistics Office, Ministry of Statistics and Programme Implementation, Government of India; retrieved from api.mospi.gov.in (eSankhyiki).</p>
+    <p><b>Terms we rely on:</b> MoSPI publishes eSankhyiki as open data for public use and reuse, through the same open endpoints its own published client uses, without registration. We could not retrieve a formal licence text, so we credit MoSPI as the source and make no claim beyond that.</p>
+  </div></section>
+
+  <section class="panel"><div class="pb">
+    <h2>Policy repo rate: Reserve Bank of India, via the BIS</h2>
+    <p><b>Series:</b> central bank policy rate for India (the RBI repo rate from April 2001), daily, from the BIS central bank policy rates dataset (WS_CBPOL). <b>Covered:</b> <span data-cover="repo"></span>. Home-loan rates are modelled as repo plus a spread, reset quarterly; before October 2019 (when home loans weren’t repo-linked) this is labelled an approximation.</p>
+    <p><b>Citation:</b> Bank for International Settlements, Central bank policy rates (WS_CBPOL), India; source: Reserve Bank of India.</p>
+    <p><b>Terms we rely on:</b> BIS statistics may be reused provided the BIS is cited as the source and no BIS endorsement is implied; inclusion in commercial products must not add a charge for the statistics (<a href="https://data.bis.org/help/legal">BIS data portal terms</a>).</p>
+  </div></section>
+
+  <section class="panel"><div class="pb">
+    <h2>Index-fund and liquid-fund prices: AMFI, via mfapi.in</h2>
+    <p><b>Series:</b> daily net asset values of the UTI Nifty 50 Index Fund (regular plan to January 2013, then the direct plan, linked) and the HDFC Liquid Fund. <b>Covered:</b> index fund <span data-cover="fund"></span>; liquid fund <span data-cover="liquid"></span>.</p>
+    <p><b>Citation:</b> Net asset values published by the Association of Mutual Funds in India (AMFI); retrieved via the free community API at mfapi.in.</p>
+    <p><b>Terms we rely on, and an open question:</b> mfapi.in publishes no terms of use. AMFI’s website terms grant a personal, non-commercial right to access its material (<a href="https://www.amfiindia.com/terms-of-use">AMFI terms of use</a>). This tool is free, educational and non-commercial; any commercial use would first need AMFI’s permission or another licensed source.</p>
+  </div></section>
+
+  <section class="panel"><div class="pb">
+    <h2>Not used</h2>
+    <p>We don’t use niftyindices.com: its terms bar automated data collection. Fund prices already include reinvested dividends and are net of fund costs, which is what an investor actually earns.</p>
+  </div></section>
+</main>
+<footer id="site-footer" class="site-footer"></footer>
+<script src="site.js"></script>
+<script>
+fetch('data/market.json').then(r => r.json()).then(d => {
+  const m = d.meta, fmt = ym => { const [y, mo] = ym.split('-'); return new Date(+y, +mo - 1, 1).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }); };
+  document.querySelectorAll('[data-cover]').forEach(el => { const s = m.series[el.dataset.cover]; el.textContent = fmt(s.first) + ' to ' + fmt(s.last); });
+  document.getElementById('built').textContent = 'built ' + new Date(m.generated_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) + ', pipeline ' + m.pipeline_version;
+}).catch(() => { document.getElementById('built').textContent = 'not loaded: open this page through a web server'; });
+</script>
+</body>
+</html>

@@ -4,7 +4,7 @@ const { runMC, mcContext, drawPath, calibrate, runPath, market, BASE } = require
 
 const STD = 2000, PRECISE = 10000, VR_PATHS = 4000;
 const DEF = { n: STD, seed: 20261026, sigmaFlat: 0.05, mode: 'anchored', replayStart: null, window: 67, rho: 0, house: 'bootstrap',
-  blockE: null, blockS: null, alphaFixed: false, zeroShocks: false, calib: 2000, chunk: 500, lite: false, reset: 'tenure', maxTenureYears: 30, quarters: null };
+  blockE: null, blockS: null, alphaFixed: false, zeroShocks: false, calib: 10000, chunk: 500, lite: false, reset: 'tenure', maxTenureYears: 30, quarters: null };
 const P = opts => { const s = runMC(BASE, market, Object.assign({ lite: true }, opts)); return { P: s.P, se: s.se }; };
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
 const sd = a => { const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); };

@@ -1,0 +1,10 @@
+/* PROPOSAL ONLY (Phase 7): not linked by any page until the owner approves.
+   The design checker found heading and body sizes within 1.25x of each other at every step. This proposal keeps
+   the fonts, colours and spacing and only steps up the headings, on a 1.25x scale from the 14px body text:
+   12.5 (labels, notes) - 14 (body) - 17.5 (panel and section titles) - 22+ (figures) - 40 (verdict). */
+.ph h3{font-size:17.5px;letter-spacing:-0.01em}
+.rail h2{font-size:17.5px;letter-spacing:-0.01em}
+.grp > button{font-size:14.5px}
+details.method summary{font-size:17.5px}
+.mg h4{font-size:14.5px}
+.doc h2{font-size:18px}

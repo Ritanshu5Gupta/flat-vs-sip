@@ -23,10 +23,11 @@ test('zero volatility: every path equals the calculator to the rupee', () => {
   }
 });
 
-test('median simulated CAGR equals the input for every anchored driver', () => {
-  const s = runMC(BASE, market, { n: MC_COUNTS.standard });
+test('median simulated CAGR equals the input: exactly in Precise, within sampling error in Standard', () => {
+  const s = runMC(BASE, market, { n: MC_COUNTS.precise }), std = runMC(BASE, market, { n: MC_COUNTS.standard });
   for (const k of ['eq', 'house', 'rent', 'cpi']) {
-    assert.ok(Math.abs(s.growth[k].median - s.growth[k].target) < 1e-8, `${k}: median ${s.growth[k].median} vs input ${s.growth[k].target}`);
+    assert.ok(Math.abs(s.growth[k].median - s.growth[k].target) < 1e-8, `${k}: Precise median ${s.growth[k].median} vs input ${s.growth[k].target}`);
+    assert.ok(Math.abs(std.growth[k].median - std.growth[k].target) < 0.006, `${k}: Standard median ${std.growth[k].median} vs input ${std.growth[k].target}`);
   }
   assert.ok(Math.abs(s.growth.eq.target - (BASE.equityRet - BASE.ter)) < 1e-12 && Math.abs(s.growth.house.target - BASE.appreciation) < 1e-12);
 });
@@ -45,6 +46,14 @@ test('Standard is an exact prefix of Precise, and chunked refinement ends where 
   assert.deepStrictEqual(Array.from(at2000.gaps), Array.from(std.gaps));
   assert.strictEqual(at2000.P, std.P);
   assert.strictEqual(pre.n, MC_COUNTS.precise);
+  assert.deepStrictEqual(pre.delta, std.delta);   // both calibrated on the first 10,000 paths
+});
+
+test('side runs reusing the main calibration match their own calibration', () => {
+  const main = runMC(BASE, market, { n: 300 });
+  const p = Object.assign({}, BASE, { equityRet: 0.144, appreciation: 0.053, rentEsc: 0.08, loanRate: 0.085 });
+  const own = runMC(p, market, { n: 300 }), reused = runMC(p, market, { n: 300, delta: main.delta });
+  assert.deepStrictEqual(Array.from(reused.gaps).map(x => Math.round(x)), Array.from(own.gaps).map(x => Math.round(x)));
 });
 
 test('historical replay (pools in order, no resampling) reproduces the backtest to the rupee', () => {

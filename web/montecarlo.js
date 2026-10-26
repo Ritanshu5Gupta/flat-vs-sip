@@ -13,10 +13,12 @@ const MC_DEFAULTS = {
   blockE: null, blockS: null,   // null = market.json defaults (6 months, 12 quarters)
   alphaFixed: false,       // true: Geltner alpha = estimate on every path (design analysis only)
   zeroShocks: false,       // every driver exactly at its target, no randomness: must equal the calculator
-  calib: 2000,             // paths used for the median calibration, so Standard is a prefix of Precise
+  calib: 10000,            // the first `calib` paths set the median calibration in every run, so Standard is a prefix of Precise
+  delta: null,             // reuse a calibration from a run with the same seed, horizon and shape options (see calibrate)
   chunk: 500, lite: false, reset: 'tenure', maxTenureYears: 30, quarters: null,
 };
 const MC_COUNTS = { standard: 2000, precise: 10000 };
+const FULL_EVERY = 2000;   // full live summary (fans, drivers) every this many paths; headline figures every chunk
 
 // ---- random numbers: integer-only generator, arithmetic-only normals (bit-identical on every JS engine) ----
 const TWO32 = 4294967296;
@@ -145,7 +147,10 @@ function companionStable(phi) {   // crude stationarity check: simulate the dete
 }
 
 // ---- one path's random drivers (log changes), before median calibration ----
-function drawPath(ctx, i) {
+// Draw order per path: alpha, equity blocks, slow blocks, AR residuals (sensitivity only), monthly flat shocks,
+// quarterly common shocks (correlation sensitivity only). sumsOnly stops before the flat shocks, which the
+// calibration doesn't need (it would otherwise draw 240 normals per path for 10,000 paths).
+function drawPath(ctx, i, sumsOnly) {
   const { o, N, Q, TE, TS } = ctx, replay = o.mode === 'replay';
   const next = pathRng(o.seed, i);
   let alpha = ctx.alphaHat;
@@ -167,8 +172,6 @@ function drawPath(ctx, i) {
     else j = (j + 1) % TS;
     ks[q] = j;
   }
-  const zf = new Float64Array(N), zq = new Float64Array(Q);
-  if (!replay) { for (let m = 0; m < N; m++) zf[m] = normal(next); for (let q = 0; q < Q; q++) zq[q] = normal(next); }
   const h = new Float64Array(Q), r = new Float64Array(Q), c = new Float64Array(Q);
   const houseCol = replay ? ctx.Hraw[0] : ctx.H[ai];
   for (let q = 0; q < Q; q++) { h[q] = houseCol[ks[q]]; r[q] = ctx.R[ks[q]]; c[q] = ctx.C[ks[q]]; }
@@ -182,7 +185,12 @@ function drawPath(ctx, i) {
       if (t >= burn) h[t - burn] = v + ctx.tgt.house / 4;
     }
   }
-  if (o.rho && !o.zeroShocks) {   // design §8a: variance-preserving common quarterly shock
+  const zf = new Float64Array(N), zq = new Float64Array(Q), mix = o.rho && !o.zeroShocks;
+  if (!replay && (!sumsOnly || mix)) {
+    for (let m = 0; m < N; m++) zf[m] = normal(next);
+    if (mix) for (let q = 0; q < Q; q++) zq[q] = normal(next);
+  }
+  if (mix) {   // design §8a: variance-preserving common quarterly shock
     const w = Math.sqrt(Math.abs(o.rho)), s = Math.sign(o.rho), k = Math.sqrt(1 - w * w);
     const mE = ctx.tgt.eq / 12, mH = ctx.tgt.house / 4;
     for (let m = 0; m < N; m++) eq[m] = mE + k * (eq[m] - mE) + w * ctx.sdE * zq[Math.floor(m / 3)] / Math.sqrt(3);
@@ -194,12 +202,14 @@ function drawPath(ctx, i) {
 
 const medianOf = a => { const s = Float64Array.from(a).sort(), k = s.length; return k % 2 ? s[(k - 1) / 2] : (s[k / 2 - 1] + s[k / 2]) / 2; };
 
-// design §2 step 2: constant per-period shifts so the median horizon log growth equals the target exactly
+// design §2 step 2: constant per-period shifts so the median horizon log growth equals the target exactly.
+// Anchoring is a pure offset, so the shifts depend on the seed, horizon and shape options but not on the growth
+// inputs: the drift grid and strip can reuse the main run's shifts (opts.delta).
 function calibrate(ctx) {
   const { o, N, Hy } = ctx, Q = 4 * Hy;
   if (o.mode === 'replay') return { eq: 0, house: 0, rent: 0, cpi: 0 };
-  const k = Math.min(o.n, o.calib), S = { eq: [], house: [], rent: [], cpi: [] };
-  for (let i = 0; i < k; i++) { const d = drawPath(ctx, i); for (const key in S) S[key].push(d.sums[key]); }
+  const S = { eq: [], house: [], rent: [], cpi: [] };
+  for (let i = 0; i < o.calib; i++) { const d = drawPath(ctx, i, true); for (const key in S) S[key].push(d.sums[key]); }
   return {
     eq: (ctx.tgt.eq * Hy - medianOf(S.eq)) / N, house: (ctx.tgt.house * Hy - medianOf(S.house)) / Q,
     rent: (ctx.tgt.rent * Hy - medianOf(S.rent)) / Q, cpi: (ctx.tgt.cpi * Hy - medianOf(S.cpi)) / Q,
@@ -315,10 +325,10 @@ function summarize(ctx, rows, quick) {   // quick: headline only (live updates b
 // summary (fans, drivers, growth) every `calib` paths, so the cost stays linear in n. Returns the final summary.
 function runMC(params, market, options, onChunk) {
   const o = Object.assign({}, MC_DEFAULTS, options);
-  const ctx = mcContext(params, market, o), delta = calibrate(ctx), rows = [];
+  const ctx = mcContext(params, market, o), delta = o.delta || calibrate(ctx), rows = [];
   for (let i = 0; i < o.n; i++) {
     rows.push(runPath(ctx, delta, i));
-    if (onChunk && ((i + 1) % o.chunk === 0) && i + 1 < o.n) onChunk(summarize(ctx, rows, (i + 1) % o.calib !== 0));
+    if (onChunk && ((i + 1) % o.chunk === 0) && i + 1 < o.n) onChunk(summarize(ctx, rows, (i + 1) % FULL_EVERY !== 0));
   }
   const s = summarize(ctx, rows);
   s.delta = delta;

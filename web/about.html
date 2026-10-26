@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flat vs SIP — about</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="doc-page">
+<div id="site-nav" class="site-nav"></div>
+<header class="top"><div class="in"><div class="logo"><div class="glyph" aria-hidden="true"><i></i><i></i></div><b>Flat vs SIP</b><span>About this tool</span></div></div></header>
+<main class="doc">
+  <section class="panel"><div class="pb">
+    <h1>What this is</h1>
+    <p>Flat vs SIP compares two people who start with the same savings and spend exactly the same amount every month. <b>A</b> buys a flat with a home loan. <b>B</b> rents a similar flat and puts the difference into a Nifty 50 index fund. Whoever’s housing costs less in a given month invests the gap, so the comparison is fair: same money in, different choices.</p>
+    <p>There are three ways to look at it:</p>
+    <ul>
+      <li><a href="index.html"><b>Calculator</b></a>: your assumptions, grown smoothly at constant rates.</li>
+      <li><a href="backtest.html"><b>Backtest</b></a>: what would have happened if you had started on a real past date, using real flat prices, fund returns, rents, inflation and loan rates.</li>
+      <li><a href="montecarlo.html"><b>Monte Carlo</b></a>: thousands of possible futures, built from the ups and downs of real history but centred on your assumptions.</li>
+    </ul>
+  </div></section>
+
+  <section class="panel"><div class="pb">
+    <h2>Educational model, not investment advice</h2>
+    <p>This is a model for learning how the decision works. It is <b>not</b> investment, tax or financial advice, and it doesn’t recommend what you should do.</p>
+    <ul>
+      <li>It knows nothing about your income, job security, family, location, other savings or how you’d feel watching a fund fall 50%.</li>
+      <li>It simplifies tax rules, costs and how people actually behave.</li>
+      <li>Past prices and returns don’t predict future ones. The history behind it covers about 17 years of flat prices, essentially one property cycle.</li>
+    </ul>
+    <p>Use it to understand which assumptions matter most, then talk to a qualified adviser before a decision this large.</p>
+  </div></section>
+
+  <section class="panel"><div class="pb">
+    <h2>What it doesn’t model</h2>
+    <p>Time and cost to sell a flat, forced sales, job loss, changes in tax law, rent control, the HRA tax exemption for renters, moving costs, surcharge on large gains, and panic-selling a fund in a crash. Each page lists its own limitations next to its results.</p>
+  </div></section>
+
+  <section class="panel"><div class="pb">
+    <h2>Your privacy</h2>
+    <p>Everything is calculated in your browser. Nothing you type is sent to us or anyone else, and there are no accounts, analytics or tracking. The calculator and backtest remember your inputs in this browser’s local storage; the Monte Carlo page keeps them in its page address so you can share a link. Like any website, the pages load fonts from Google Fonts and the chart library from jsDelivr, which can see that you visited.</p>
+  </div></section>
+
+  <section class="panel"><div class="pb">
+    <h2>Where the numbers come from</h2>
+    <p>Flat prices from the Bank for International Settlements (via FRED), rent and inflation from India’s Ministry of Statistics (MoSPI), the RBI repo rate (via the BIS), and index-fund prices published by AMFI. See <a href="data-sources.html">Data sources and terms</a> for dates, citations and the terms we rely on. The data is refreshed monthly and every refresh must pass automated quality checks before it’s published.</p>
+  </div></section>
+</main>
+<footer id="site-footer" class="site-footer"></footer>
+<script src="site.js"></script>
+</body>
+</html>
