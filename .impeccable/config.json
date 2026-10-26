@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "instrument sans",
+        "createdAt": "2026-10-25T21:16:03.433Z",
+        "reason": "Calculator UI is frozen by the owner's working agreement in CLAUDE.md; Instrument Sans is its existing typeface, and the backtest page matches it on request"
+      }
+    ]
+  }
+}
