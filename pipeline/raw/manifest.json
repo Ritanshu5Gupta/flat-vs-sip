@@ -2,8 +2,8 @@
  "bis_repo_rate_india": {
   "source": "bis_repo_rate_india",
   "url": "https://stats.bis.org/api/v1/data/WS_CBPOL/D.IN/all?format=csv&detail=dataonly&startPeriod=2001-04-03",
-  "file": "bis_repo_rate_india/2026-10-26.csv",
-  "fetched_at": "2026-10-25T20:32:45+00:00",
+  "file": "bis_repo_rate_india/2026-11-15.csv",
+  "fetched_at": "2026-11-15T11:25:59+00:00",
   "rows": 7101,
   "first": "2001-04-03",
   "last": "2026-10-19",
@@ -12,8 +12,8 @@
  "fred_QINN628BIS": {
   "source": "fred_QINN628BIS",
   "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=QINN628BIS",
-  "file": "fred_QINN628BIS/2026-10-26.csv",
-  "fetched_at": "2026-10-25T20:31:14+00:00",
+  "file": "fred_QINN628BIS/2026-11-15.csv",
+  "fetched_at": "2026-11-15T11:25:38+00:00",
   "rows": 69,
   "first": "2009-01-01",
   "last": "2026-01-01",
@@ -22,8 +22,8 @@
  "fred_QINR628BIS": {
   "source": "fred_QINR628BIS",
   "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=QINR628BIS",
-  "file": "fred_QINR628BIS/2026-10-26.csv",
-  "fetched_at": "2026-10-25T20:31:15+00:00",
+  "file": "fred_QINR628BIS/2026-11-15.csv",
+  "fetched_at": "2026-11-15T11:25:38+00:00",
   "rows": 69,
   "first": "2009-01-01",
   "last": "2026-01-01",
@@ -32,38 +32,38 @@
  "mfapi_100822": {
   "source": "mfapi_100822",
   "url": "https://api.mfapi.in/mf/100822",
-  "file": "mfapi_100822/2026-10-26.json",
-  "fetched_at": "2026-10-25T20:31:16+00:00",
-  "rows": 5055,
+  "file": "mfapi_100822/2026-11-15.json",
+  "fetched_at": "2026-11-15T11:25:40+00:00",
+  "rows": 5069,
   "first": "2006-04-03",
-  "last": "2026-10-23",
-  "sha256": "5ae07c32f63d1681f808456eadfb93bd9703134fc052e571db0377dc335d5fdc"
+  "last": "2026-11-13",
+  "sha256": "53bcbe37c54873a3f6f9ad4220d4d20952a6bc08697ae3ed21feb848b436b940"
  },
  "mfapi_100868": {
   "source": "mfapi_100868",
   "url": "https://api.mfapi.in/mf/100868",
-  "file": "mfapi_100868/2026-10-26.json",
-  "fetched_at": "2026-10-25T20:31:17+00:00",
-  "rows": 6338,
+  "file": "mfapi_100868/2026-11-15.json",
+  "fetched_at": "2026-11-15T11:25:43+00:00",
+  "rows": 6357,
   "first": "2006-04-02",
-  "last": "2026-10-25",
-  "sha256": "f0446f92195f8ad0c0d33b310c170bb8bf7c63f33e53c065071d811f6d2e808e"
+  "last": "2026-11-15",
+  "sha256": "12d689997486a317de91045fa6f04ef477ea812dde258ffc911a5a62d2ab8dd4"
  },
  "mfapi_120716": {
   "source": "mfapi_120716",
   "url": "https://api.mfapi.in/mf/120716",
-  "file": "mfapi_120716/2026-10-26.json",
-  "fetched_at": "2026-10-25T20:31:16+00:00",
-  "rows": 3398,
+  "file": "mfapi_120716/2026-11-15.json",
+  "fetched_at": "2026-11-15T11:25:41+00:00",
+  "rows": 3412,
   "first": "2013-01-02",
-  "last": "2026-10-23",
-  "sha256": "1df4f29f968f379965ad26db253887d58bef50da75a46bce77bcf55fdb8a7eb2"
+  "last": "2026-11-13",
+  "sha256": "8dc0741d6050246093c59089ff52543fc94797762c56dd21ebe54593fc897515"
  },
  "mospi_cpi2012_urban_general": {
   "source": "mospi_cpi2012_urban_general",
   "url": "https://api.mospi.gov.in/api/cpi/getCPIIndex?base_year=2012&series=Current&state_code=99&sector_code=2&group_code=0&limit=200&Format=JSON",
-  "file": "mospi_cpi2012_urban_general/2026-10-26.json",
-  "fetched_at": "2026-10-25T20:32:12+00:00",
+  "file": "mospi_cpi2012_urban_general/2026-11-15.json",
+  "fetched_at": "2026-11-15T11:25:46+00:00",
   "rows": 156,
   "first": "2013-01-01",
   "last": "2025-12-01",
@@ -72,8 +72,8 @@
  "mospi_cpi2012_urban_housing": {
   "source": "mospi_cpi2012_urban_housing",
   "url": "https://api.mospi.gov.in/api/cpi/getCPIIndex?base_year=2012&series=Current&state_code=99&sector_code=2&group_code=4&limit=200&Format=JSON",
-  "file": "mospi_cpi2012_urban_housing/2026-10-26.json",
-  "fetched_at": "2026-10-25T20:32:13+00:00",
+  "file": "mospi_cpi2012_urban_housing/2026-11-15.json",
+  "fetched_at": "2026-11-15T11:25:50+00:00",
   "rows": 156,
   "first": "2013-01-01",
   "last": "2025-12-01",
@@ -82,8 +82,8 @@
  "mospi_cpi2012back_urban_general": {
   "source": "mospi_cpi2012back_urban_general",
   "url": "https://api.mospi.gov.in/api/cpi/getCPIIndex?base_year=2012&series=Back&state_code=99&sector_code=2&group_code=0&limit=200&Format=JSON",
-  "file": "mospi_cpi2012back_urban_general/2026-10-26.json",
-  "fetched_at": "2026-10-25T20:32:12+00:00",
+  "file": "mospi_cpi2012back_urban_general/2026-11-15.json",
+  "fetched_at": "2026-11-15T11:25:47+00:00",
   "rows": 29,
   "first": "2011-01-01",
   "last": "2013-05-01",
@@ -92,8 +92,8 @@
  "mospi_cpi2012back_urban_housing": {
   "source": "mospi_cpi2012back_urban_housing",
   "url": "https://api.mospi.gov.in/api/cpi/getCPIIndex?base_year=2012&series=Back&state_code=99&sector_code=2&group_code=4&limit=200&Format=JSON",
-  "file": "mospi_cpi2012back_urban_housing/2026-10-26.json",
-  "fetched_at": "2026-10-25T20:32:13+00:00",
+  "file": "mospi_cpi2012back_urban_housing/2026-11-15.json",
+  "fetched_at": "2026-11-15T11:25:51+00:00",
   "rows": 29,
   "first": "2011-01-01",
   "last": "2013-05-01",
@@ -102,8 +102,8 @@
  "mospi_cpi2024_urban_general_2025": {
   "source": "mospi_cpi2024_urban_general_2025",
   "url": "https://api.mospi.gov.in/api/cpi/getCPIData?base_year=2024&series=Current&year=2025&state_code=1&sector_code=2&division_code=0&limit=100&Format=JSON",
-  "file": "mospi_cpi2024_urban_general_2025/2026-10-26.json",
-  "fetched_at": "2026-10-25T20:32:42+00:00",
+  "file": "mospi_cpi2024_urban_general_2025/2026-11-15.json",
+  "fetched_at": "2026-11-15T11:25:52+00:00",
   "rows": 12,
   "first": "2025-01-01",
   "last": "2025-12-01",
@@ -112,18 +112,18 @@
  "mospi_cpi2024_urban_general_2026": {
   "source": "mospi_cpi2024_urban_general_2026",
   "url": "https://api.mospi.gov.in/api/cpi/getCPIData?base_year=2024&series=Current&year=2026&state_code=1&sector_code=2&division_code=0&limit=100&Format=JSON",
-  "file": "mospi_cpi2024_urban_general_2026/2026-10-26.json",
-  "fetched_at": "2026-10-25T20:32:42+00:00",
-  "rows": 9,
+  "file": "mospi_cpi2024_urban_general_2026/2026-11-15.json",
+  "fetched_at": "2026-11-15T11:25:56+00:00",
+  "rows": 10,
   "first": "2026-01-01",
-  "last": "2026-09-01",
-  "sha256": "3fa569c8284ffbde8b3639c0e36d90e1c1b7015b29f18057eabab96bba670936"
+  "last": "2026-10-01",
+  "sha256": "691220cc11018765f065a45f310995733a8a543cbcb1251c41cb5c11931b3700"
  },
  "mospi_cpi2024_urban_rent_2025": {
   "source": "mospi_cpi2024_urban_rent_2025",
   "url": "https://api.mospi.gov.in/api/cpi/getCPIData?base_year=2024&series=Current&year=2025&state_code=1&sector_code=2&division_code=4&group_code=8&limit=100&Format=JSON",
-  "file": "mospi_cpi2024_urban_rent_2025/2026-10-26.json",
-  "fetched_at": "2026-10-25T20:32:42+00:00",
+  "file": "mospi_cpi2024_urban_rent_2025/2026-11-15.json",
+  "fetched_at": "2026-11-15T11:25:54+00:00",
   "rows": 12,
   "first": "2025-01-01",
   "last": "2025-12-01",
@@ -132,11 +132,11 @@
  "mospi_cpi2024_urban_rent_2026": {
   "source": "mospi_cpi2024_urban_rent_2026",
   "url": "https://api.mospi.gov.in/api/cpi/getCPIData?base_year=2024&series=Current&year=2026&state_code=1&sector_code=2&division_code=4&group_code=8&limit=100&Format=JSON",
-  "file": "mospi_cpi2024_urban_rent_2026/2026-10-26.json",
-  "fetched_at": "2026-10-25T20:32:43+00:00",
-  "rows": 9,
+  "file": "mospi_cpi2024_urban_rent_2026/2026-11-15.json",
+  "fetched_at": "2026-11-15T11:25:58+00:00",
+  "rows": 10,
   "first": "2026-01-01",
-  "last": "2026-09-01",
-  "sha256": "559a8e0a1f4b13121434fd0df801742c17370536fe3a955f458efaa56da5b2b9"
+  "last": "2026-10-01",
+  "sha256": "bcf3765e80bbc46be14ad78518166efc1c0cc8e8a2641dfbfc5f56b4b723ff14"
  }
 }

@@ -1,6 +1,6 @@
 # Data quality report
 
-Generated 2026-10-26T17:20:36+05:30. Panel Apr 2001 to Sep 2026, 306 months, 11 series.
+Generated 2026-11-15T11:25:59+00:00. Panel Apr 2001 to Oct 2026, 307 months, 11 series.
 
 **Result: ALL CHECKS PASSED** (42/42 checks pass)
 
@@ -8,28 +8,28 @@ Generated 2026-10-26T17:20:36+05:30. Panel Apr 2001 to Sep 2026, 306 months, 11 
 
 | | Check | Series | Detail |
 |---|---|---|---|
-| ✅ | no gaps | `fund` | 2006-04 to 2026-09 |
-| ✅ | fresh | `fund` | latest 2026-09, 0 months old (max 1) |
-| ✅ | no gaps | `fund_reg` | 2006-04 to 2026-09 |
-| ✅ | fresh | `fund_reg` | latest 2026-09, 0 months old (max 1) |
-| ✅ | no gaps | `liquid` | 2006-04 to 2026-09 |
-| ✅ | fresh | `liquid` | latest 2026-09, 0 months old (max 1) |
+| ✅ | no gaps | `fund` | 2006-04 to 2026-10 |
+| ✅ | fresh | `fund` | latest 2026-10, 0 months old (max 1) |
+| ✅ | no gaps | `fund_reg` | 2006-04 to 2026-10 |
+| ✅ | fresh | `fund_reg` | latest 2026-10, 0 months old (max 1) |
+| ✅ | no gaps | `liquid` | 2006-04 to 2026-10 |
+| ✅ | fresh | `liquid` | latest 2026-10, 0 months old (max 1) |
 | ✅ | no gaps | `house_idx` | 2009-02 to 2026-02 |
-| ✅ | fresh | `house_idx` | latest 2026-02, 7 months old (max 9) |
+| ✅ | fresh | `house_idx` | latest 2026-02, 8 months old (max 9) |
 | ✅ | no gaps | `house_real_idx` | 2009-02 to 2026-02 |
-| ✅ | fresh | `house_real_idx` | latest 2026-02, 7 months old (max 9) |
-| ✅ | no gaps | `cpi` | 2009-02 to 2026-09 |
-| ✅ | fresh | `cpi` | latest 2026-09, 0 months old (max 2) |
+| ✅ | fresh | `house_real_idx` | latest 2026-02, 8 months old (max 9) |
+| ✅ | no gaps | `cpi` | 2009-02 to 2026-10 |
+| ✅ | fresh | `cpi` | latest 2026-10, 0 months old (max 2) |
 | ✅ | no gaps | `cpi_implied` | 2009-02 to 2026-02 |
-| ✅ | fresh | `cpi_implied` | latest 2026-02, 7 months old (max 9) |
-| ✅ | no gaps | `rent_idx_raw` | 2009-02 to 2026-09 |
-| ✅ | fresh | `rent_idx_raw` | latest 2026-09, 0 months old (max 2) |
-| ✅ | no gaps | `rent_idx` | 2009-02 to 2026-09 |
-| ✅ | fresh | `rent_idx` | latest 2026-09, 0 months old (max 2) |
-| ✅ | no gaps | `repo` | 2001-04 to 2026-09 |
-| ✅ | fresh | `repo` | latest 2026-09, 0 months old (max 1) |
-| ✅ | no gaps | `loan_rate` | 2001-07 to 2026-09 |
-| ✅ | fresh | `loan_rate` | latest 2026-09, 0 months old (max 1) |
+| ✅ | fresh | `cpi_implied` | latest 2026-02, 8 months old (max 9) |
+| ✅ | no gaps | `rent_idx_raw` | 2009-02 to 2026-10 |
+| ✅ | fresh | `rent_idx_raw` | latest 2026-10, 0 months old (max 2) |
+| ✅ | no gaps | `rent_idx` | 2009-02 to 2026-10 |
+| ✅ | fresh | `rent_idx` | latest 2026-10, 0 months old (max 2) |
+| ✅ | no gaps | `repo` | 2001-04 to 2026-10 |
+| ✅ | fresh | `repo` | latest 2026-10, 0 months old (max 1) |
+| ✅ | no gaps | `loan_rate` | 2001-07 to 2026-10 |
+| ✅ | fresh | `loan_rate` | latest 2026-10, 0 months old (max 1) |
 | ✅ | monthly move in bounds | `fund` | bound -35% to +35%; range -26.42% to +27.56% |
 | ✅ | monthly move in bounds | `fund_reg` | bound -35% to +35%; range -26.42% to +27.56% |
 | ✅ | monthly move in bounds | `liquid` | bound +0% to +2%; range +0.23% to +0.91% |
@@ -38,50 +38,50 @@ Generated 2026-10-26T17:20:36+05:30. Panel Apr 2001 to Sep 2026, 306 months, 11 
 | ✅ | monthly move in bounds | `cpi` | bound -3% to +3%; range -1.48% to +2.67% |
 | ✅ | monthly move in bounds | `rent_idx` | bound -3% to +3%; range -0.71% to +1.28% |
 | ✅ | monthly move in bounds | `repo` | bound -1.5 pts to +1.5 pts; range -1.00 pts to +0.75 pts |
-| ✅ | fund vs fund_reg return correlation | `fund` | 0.9999995 on 164 months from 2013 (where they differ); min 0.99 |
-| ✅ | quality flag on every value | `fund` | real 246 |
-| ✅ | quality flag on every value | `fund_reg` | real 246 |
-| ✅ | quality flag on every value | `liquid` | real 246 |
+| ✅ | fund vs fund_reg return correlation | `fund` | 0.9999995 on 165 months from 2013 (where they differ); min 0.99 |
+| ✅ | quality flag on every value | `fund` | real 247 |
+| ✅ | quality flag on every value | `fund_reg` | real 247 |
+| ✅ | quality flag on every value | `liquid` | real 247 |
 | ✅ | quality flag on every value | `house_idx` | interpolated 136, real 69 |
 | ✅ | quality flag on every value | `house_real_idx` | interpolated 136, real 69 |
-| ✅ | quality flag on every value | `cpi` | real 189, fallback 23 |
+| ✅ | quality flag on every value | `cpi` | real 190, fallback 23 |
 | ✅ | quality flag on every value | `cpi_implied` | interpolated 136, real 69 |
-| ✅ | quality flag on every value | `rent_idx_raw` | real 189, proxy 23 |
-| ✅ | quality flag on every value | `rent_idx` | real 185, proxy 23, smoothed 4 |
-| ✅ | quality flag on every value | `repo` | real 306 |
-| ✅ | quality flag on every value | `loan_rate` | approximation 219, real 84 |
+| ✅ | quality flag on every value | `rent_idx_raw` | real 190, proxy 23 |
+| ✅ | quality flag on every value | `rent_idx` | real 186, proxy 23, smoothed 4 |
+| ✅ | quality flag on every value | `repo` | real 307 |
+| ✅ | quality flag on every value | `loan_rate` | approximation 219, real 85 |
 
 ## Coverage
 
 | Series | From | To | Months | Definition |
 |---|---|---|---|---|
-| `fund` | 2006-04 | 2026-09 | 246 | UTI Nifty 50 Index Fund NAV (growth): regular plan (100822) to 2 Jan 2013, then direct plan (120716) chain-linked. SPLICED: regular before 2013, direct after. |
-| `fund_reg` | 2006-04 | 2026-09 | 246 | UTI Nifty 50 Index Fund, regular plan (100822) throughout. Alternative to fund. |
-| `liquid` | 2006-04 | 2026-09 | 246 | HDFC Liquid Fund, regular growth (100868), face-value change spliced. |
+| `fund` | 2006-04 | 2026-10 | 247 | UTI Nifty 50 Index Fund NAV (growth): regular plan (100822) to 2 Jan 2013, then direct plan (120716) chain-linked. SPLICED: regular before 2013, direct after. |
+| `fund_reg` | 2006-04 | 2026-10 | 247 | UTI Nifty 50 Index Fund, regular plan (100822) throughout. Alternative to fund. |
+| `liquid` | 2006-04 | 2026-10 | 247 | HDFC Liquid Fund, regular growth (100868), face-value change spliced. |
 | `house_idx` | 2009-02 | 2026-02 | 205 | BIS residential property prices, India, nominal (FRED QINN628BIS), 2010=100. Quarterly averages placed at mid-quarter month, log-interpolated monthly. |
 | `house_real_idx` | 2009-02 | 2026-02 | 205 | As house_idx, real (FRED QINR628BIS). |
-| `cpi` | 2009-02 | 2026-09 | 212 | MoSPI CPI urban general, chained on growth: base 2012 Back (2011 to May 2013), Current (from Jun 2013), base 2024 (from Jan 2025). Base-2012 scale. FALLBACK before 2011-01: cpi_implied growth. |
+| `cpi` | 2009-02 | 2026-10 | 213 | MoSPI CPI urban general, chained on growth: base 2012 Back (2011 to May 2013), Current (from Jun 2013), base 2024 (from Jan 2025). Base-2012 scale. FALLBACK before 2011-01: cpi_implied growth. |
 | `cpi_implied` | 2009-02 | 2026-02 | 205 | house_idx / house_real_idx x 100: the deflator BIS used. Cross-check only. |
-| `rent_idx_raw` | 2009-02 | 2026-09 | 212 | MoSPI CPI urban housing (base 2012), then base-2024 group 04.1 'Actual rental payments', chained like cpi. PROXY before 2011-01: cpi growth. |
-| `rent_idx` | 2009-02 | 2026-09 | 212 | rent_idx_raw with the excess growth of pay-commission HRA step(s) removed (see rent_steps). |
-| `repo` | 2001-04 | 2026-09 | 306 | RBI policy repo rate, last value of each month, decimal (BIS WS_CBPOL D.IN). |
-| `loan_rate` | 2001-07 | 2026-09 | 303 | repo at end of previous quarter + 0.0250 spread, reset quarterly. APPROXIMATION before 2019-10 (loans were not repo-linked). |
+| `rent_idx_raw` | 2009-02 | 2026-10 | 213 | MoSPI CPI urban housing (base 2012), then base-2024 group 04.1 'Actual rental payments', chained like cpi. PROXY before 2011-01: cpi growth. |
+| `rent_idx` | 2009-02 | 2026-10 | 213 | rent_idx_raw with the excess growth of pay-commission HRA step(s) removed (see rent_steps). |
+| `repo` | 2001-04 | 2026-10 | 307 | RBI policy repo rate, last value of each month, decimal (BIS WS_CBPOL D.IN). |
+| `loan_rate` | 2001-07 | 2026-10 | 304 | repo at end of previous quarter + 0.0250 spread, reset quarterly. APPROXIMATION before 2019-10 (loans were not repo-linked). |
 
 ## Quality flags (months per series)
 
 | Series | approximation | fallback | interpolated | proxy | real | smoothed |
 |---|---|---|---|---|---|---|
-| `fund` |  |  |  |  | 246 |  |
-| `fund_reg` |  |  |  |  | 246 |  |
-| `liquid` |  |  |  |  | 246 |  |
+| `fund` |  |  |  |  | 247 |  |
+| `fund_reg` |  |  |  |  | 247 |  |
+| `liquid` |  |  |  |  | 247 |  |
 | `house_idx` |  |  | 136 |  | 69 |  |
 | `house_real_idx` |  |  | 136 |  | 69 |  |
-| `cpi` |  | 23 |  |  | 189 |  |
+| `cpi` |  | 23 |  |  | 190 |  |
 | `cpi_implied` |  |  | 136 |  | 69 |  |
-| `rent_idx_raw` |  |  |  | 23 | 189 |  |
-| `rent_idx` |  |  |  | 23 | 185 | 4 |
-| `repo` |  |  |  |  | 306 |  |
-| `loan_rate` | 219 |  |  |  | 84 |  |
+| `rent_idx_raw` |  |  |  | 23 | 190 |  |
+| `rent_idx` |  |  |  | 23 | 186 | 4 |
+| `repo` |  |  |  |  | 307 |  |
+| `loan_rate` | 219 |  |  |  | 85 |  |
 
 ## Splices and links
 
@@ -100,7 +100,7 @@ Generated 2026-10-26T17:20:36+05:30. Panel Apr 2001 to Sep 2026, 306 months, 11 
 |---|---|---|---|
 | 2017-07 to 2017-10 | 2.14% | 0.563% a month | 12 surrounding months |
 
-Long-run rent growth Jan 2011 to Sep 2026: raw 5.02% a year, with the HRA excess removed 4.88% a year (CPI 5.37%). Checked Jul 2021 and Jan 2024 (DA-linked HRA revisions): no visible step, not smoothed.
+Long-run rent growth Jan 2011 to Oct 2026: raw 5.00% a year, with the HRA excess removed 4.86% a year (CPI 5.37%). Checked Jul 2021 and Jan 2024 (DA-linked HRA revisions): no visible step, not smoothed.
 
 ![Rent before and after](charts/rent_before_after.png)
 

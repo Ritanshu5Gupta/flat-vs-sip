@@ -9,7 +9,7 @@ Status: **approved by the owner (revision 2) and implemented** in `web/montecarl
 `tests/test_design_doc.py` fails if this document differs from what the code produces. Prose outside the markers states decisions and reads the tables; it does not carry its own measurements.
 
 <!-- generated:begin meta -->
-Figures generated from `market.json` built at commit `7e33426` (pipeline 0.5.0, data to 2026-09); simulations: seed 20261026, 2,000 paths per sensitivity (Standard), 10,000 for the base case (Precise), 4,000 house-only paths per variance-ratio row, calculator defaults with a 20-year horizon.
+Figures generated from `market.json` built at commit `3d7585a` (pipeline 0.5.0, data to 2026-10); simulations: seed 20261026, 2,000 paths per sensitivity (Standard), 10,000 for the base case (Precise), 4,000 house-only paths per variance-ratio row, calculator defaults with a 20-year horizon.
 <!-- generated:end meta -->
 
 Notation: log changes $x_t = \ln(P_t/P_{t-1})$. "Annual" means ×12 (monthly) or ×4 (quarterly) for means, ×√12 or ×√4 for volatilities. A "quarter" for the slow pool is a **3-month block ending at a BIS mid-quarter month** (Feb/May/Aug/Nov). That is where each published BIS value sits, and how the panel's monthly house series spreads each quarterly change, which lets the historical-replay test match the backtest exactly.
@@ -35,10 +35,10 @@ Notation: log changes $x_t = \ln(P_t/P_{t-1})$. "Annual" means ×12 (monthly) or
 <!-- generated:begin data-series -->
 | Series | n | Mean (ann.) | Vol (ann.) | Notes |
 |---|---|---|---|---|
-| Equity (fund NAV, monthly log) | 245 | 9.6% (SE 4.6%) | 20.6% | skew -0.94, excess kurtosis 5.45, worst month -30.7%, max drawdown -55%; AC(1) 0.02, AC(1) of x² 0.14, Ljung–Box Q(6) on x² 14.3 (5% critical 12.6); 2008–09 = 36% of the sum of squares |
+| Equity (fund NAV, monthly log) | 246 | 9.7% (SE 4.6%) | 20.6% | skew -0.95, excess kurtosis 5.49, worst month -30.7%, max drawdown -55%; AC(1) 0.02, AC(1) of x² 0.14, Ljung–Box Q(6) on x² 14.4 (5% critical 12.6); 2008–09 = 36% of the sum of squares |
 | House (BIS, quarterly log, published points) | 68 | 9.1% | 4.4% | AC(1..4) 0.33, 0.43, 0.50, 0.52 (SE 0.12); 9 falling quarters (worst -1.25%); annual (Feb→Feb) vol 6.8% |
-| Rent (monthly log, 2011+) | 188 | 4.8% | 1.6% raw / 1.1% deseasonalised | month dummies explain 48% of monthly variance; YoY AC(12) 0.77 |
-| CPI urban (monthly log, 2011+) | 188 | 5.2% | 2.1% / 1.5% | month dummies explain 46%; YoY corr with rent 0.66; quarterly rent-on-CPI slope 0.13, R² 0.05 |
+| Rent (monthly log, 2011+) | 189 | 4.7% | 1.6% raw / 1.1% deseasonalised | month dummies explain 47% of monthly variance; YoY AC(12) 0.78 |
+| CPI urban (monthly log, 2011+) | 189 | 5.2% | 2.1% / 1.5% | month dummies explain 46%; YoY corr with rent 0.65; quarterly rent-on-CPI slope 0.13, R² 0.05 |
 | Repo (quarter-end changes) | 101 | — | 0.88 pts/yr | 50% of quarters unchanged; AC(1) of changes 0.43; range 4.0%–9.0% |
 <!-- generated:end data-series -->
 
@@ -73,7 +73,7 @@ The median is taken over the **first 10,000 paths in both quality settings** (ow
 <!-- generated:begin drift -->
 | Driver | Input | Median CAGR before calibration | Median CAGR after (Precise) | Arithmetic mean of yearly returns |
 |---|---|---|---|---|
-| Equity (`equityRet − ter`) | 12.08% | 12.19% | 12.08% | 14.40% |
+| Equity (`equityRet − ter`) | 12.08% | 12.12% | 12.08% | 14.38% |
 | House index | 7.30% | 7.25% | 7.30% | 7.61% |
 | Rent | 7.00% | 6.99% | 7.00% | 7.04% |
 | CPI (`costEsc`) | 5.00% | 4.99% | 5.00% | 5.05% |
@@ -94,7 +94,7 @@ Stationary block bootstrap (Politis–Romano), two pools, drawn independently. T
 **Pool S window** (owner's decision: 67 blocks):
 
 <!-- generated:begin window -->
-60 vs 67 quarters: P(renting wins) 77.2% vs **76.0%** (difference +1.2 pts, each ± 1.0%). Owner's rule: a user-facing limitation only if above 3 pts: **no**.
+60 vs 67 quarters: P(renting wins) 78.6% vs **77.9%** (difference +0.7 pts, each ± 0.9%). Owner's rule: a user-facing limitation only if above 3 pts: **no**.
 <!-- generated:end window -->
 
 ### 3a. Property persistence and block length
@@ -113,17 +113,17 @@ House-only paths, α fixed at α̂, same overlapping-sum estimator. Path length 
 | Block b = 4 | 67 | 0.92 | 1.03 | 0.95 | 1.17 | 0.315 | 12 q | 65% |  |
 | Block b = 4 | 80 | 0.93 | 1.06 | 1.03 | 1.12 | 0.345 | 13 q | 72% |  |
 | Block b = 8 | 67 | 0.92 | 1.16 | 1.21 | 1.00 | 0.368 | 21 q | 67% |  |
-| Block b = 8 | 80 | 0.94 | 1.21 | 1.32 | 0.93 | 0.407 | 22 q | 74% | 75.4% ± 1.0% |
+| Block b = 8 | 80 | 0.94 | 1.21 | 1.32 | 0.93 | 0.407 | 22 q | 74% | 77.5% ± 0.9% |
 | **Block b = 12 (chosen)** | 67 | 0.93 | 1.24 | 1.38 | 0.89 | 0.377 | 27 q | 70% |  |
-| **Block b = 12 (chosen)** | 80 | 0.95 | 1.29 | 1.52 | 0.80 | 0.414 | 29 q | 76% | 76.0% ± 1.0% |
+| **Block b = 12 (chosen)** | 80 | 0.95 | 1.29 | 1.52 | 0.80 | 0.414 | 29 q | 76% | 77.9% ± 0.9% |
 | Block b = 16 | 67 | 0.94 | 1.29 | 1.52 | 0.81 | 0.372 | 32 q | 72% |  |
-| Block b = 16 | 80 | 0.97 | 1.36 | 1.67 | 0.71 | 0.406 | 35 q | 79% | 75.8% ± 1.0% |
+| Block b = 16 | 80 | 0.97 | 1.36 | 1.67 | 0.71 | 0.406 | 35 q | 79% | 78.0% ± 0.9% |
 | Block b = 24 | 67 | 0.96 | 1.38 | 1.71 | 0.69 | 0.350 | 39 q | 76% |  |
 | Block b = 24 | 80 | 0.99 | 1.44 | 1.88 | 0.58 | 0.381 | 43 q | 83% |  |
 | AR-sieve, AIC (AR(1)) | 67 | 0.79 | 0.71 | 0.58 | 1.45 | 0.223 | — | — |  |
-| AR-sieve, AIC (AR(1)) | 80 | 0.79 | 0.73 | 0.62 | 1.42 | 0.246 | — | — | 78.2% ± 0.9% |
+| AR-sieve, AIC (AR(1)) | 80 | 0.79 | 0.73 | 0.62 | 1.42 | 0.246 | — | — | 79.8% ± 0.9% |
 | AR-sieve, AR(4) | 67 | 0.83 | 1.20 | 1.45 | 0.88 | 0.520 | — | — |  |
-| AR-sieve, AR(4) | 80 | 0.86 | 1.28 | 1.65 | 0.76 | 0.572 | — | — | 75.5% ± 1.0% |
+| AR-sieve, AR(4) | 80 | 0.86 | 1.28 | 1.65 | 0.76 | 0.572 | — | — | 77.2% ± 0.9% |
 <!-- generated:end vr -->
 
 <!-- generated:begin ar -->
@@ -168,9 +168,9 @@ It does not change the purchase price, stamp duty, loan, EMI, maintenance, prope
 <!-- generated:begin flat -->
 | σ_flat | Log SD over 20 years | 90% range of your flat’s sale price ÷ index path | Mean ÷ median | P(renting wins) |
 |---|---|---|---|---|
-| 0% | 0.000 | 1.00 – 1.00 | 1.000 | 76.8% ± 0.9% |
-| 5% (default) | 0.224 (simulated 0.220) | 0.69 – 1.44 | 1.025 | 76.0% ± 1.0% |
-| 10% | 0.447 | 0.48 – 2.09 | 1.105 | 74.0% ± 1.0% |
+| 0% | 0.000 | 1.00 – 1.00 | 1.000 | 78.0% ± 0.9% |
+| 5% (default) | 0.224 (simulated 0.220) | 0.69 – 1.44 | 1.025 | 77.9% ± 0.9% |
+| 10% | 0.447 | 0.48 – 2.09 | 1.105 | 75.5% ± 1.0% |
 
 Combined with index uncertainty (de-smoothed blocks and α draws), the total 20-year log SD of the flat's value at the default is **0.46**.
 <!-- generated:end flat -->
@@ -208,11 +208,11 @@ This preserves quarterly variances and induces a quarterly correlation of about 
 <!-- generated:begin rho -->
 | ρ (equity, house) | Realised quarterly correlation | P(renting wins) | Change vs ρ = 0 |
 |---|---|---|---|
-| -0.3 | -0.289 | 75.6% ± 1.0% | -0.4 pts |
-| **0 (default)** | +0.001 | 76.0% ± 1.0% | — |
-| 0.3 | +0.288 | 78.2% ± 0.9% | +2.2 pts |
+| -0.3 | -0.291 | 76.1% ± 1.0% | -1.8 pts |
+| **0 (default)** | -0.001 | 77.9% ± 0.9% | — |
+| 0.3 | +0.286 | 79.7% ± 0.9% | +1.8 pts |
 
-Largest move from the default: **2.2 pts**; the 3-pt rule says **not required**. Owner's decision: surfaced in the page limitations regardless.
+Largest move from the default: **1.8 pts**; the 3-pt rule says **not required**. Owner's decision: surfaced in the page limitations regardless.
 <!-- generated:end rho -->
 
 Positive dependence *raises* P(renting wins): the gap is less dispersed, so P moves away from 50% toward the side the median favours. Negative dependence is the cautious case, and independence is the middle one.
@@ -234,10 +234,10 @@ Every figure is shown nominal or real (each path deflated by its own CPI path).
 Base case (calculator defaults):
 
 <!-- generated:begin base -->
-- **P(renting wins), Precise (10,000 paths): 77.5% ± 0.4%**; Standard (2,000): 76.0% ± 1.0%.
-- Final gap B − A, nominal: P5 −₹3.24 Cr, P50 +₹3.35 Cr, P95 +₹21.34 Cr; the calculator's smooth gap is +₹3.26 Cr.
-- Expected shortfall: in the worst 5% of paths for renting, the gap averages −₹4.84 Cr; in the worst 5% for buying, +₹31.78 Cr.
-- Real (start-year rupees): P50 +₹1.27 Cr, P5 −₹1.13 Cr, P95 +₹8.19 Cr.
+- **P(renting wins), Precise (10,000 paths): 78.0% ± 0.4%**; Standard (2,000): 77.9% ± 0.9%.
+- Final gap B − A, nominal: P5 −₹3.16 Cr, P50 +₹3.33 Cr, P95 +₹21.50 Cr; the calculator's smooth gap is +₹3.26 Cr.
+- Expected shortfall: in the worst 5% of paths for renting, the gap averages −₹4.82 Cr; in the worst 5% for buying, +₹33.13 Cr.
+- Real (start-year rupees): P50 +₹1.27 Cr, P5 −₹1.10 Cr, P95 +₹8.25 Cr.
 <!-- generated:end base -->
 
 ## 10. Performance and reproducibility
@@ -285,7 +285,7 @@ It is schema-validated.
 3. **"Recombining one history."** A 20-year path re-uses 2009–2026 and can't contain a longer property cycle than the one observed.
 4. **"Probabilities are model probabilities."** Not forecasts; real-world tests number one or two independent 10-year windows.
 5. **"Equity and flat prices are simulated as unrelated."** <!-- generated:begin limit-rho -->
-If they tend to move together, renting's chance is about 2 pts higher; if they move oppositely, about 0 pts lower.
+If they tend to move together, renting's chance is about 2 pts higher; if they move oppositely, about 2 pts lower.
 <!-- generated:end limit-rho -->
 6. **"Your flat vs the city average is an assumption"** (§4).
 7. **Not modelled:** liquidity and time to sell, forced sales, job loss, tax-law changes, rent control, HRA exemption, moving costs.
